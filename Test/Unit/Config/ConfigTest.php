@@ -4,6 +4,8 @@ namespace Yireo\Webp2\Test\Unit\Config;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Yireo\NextGenImages\Config\Config as NextGenImagesConfig;
@@ -139,6 +141,27 @@ class ConfigTest extends TestCase
         $this->expectException(InvalidConvertorException::class);
         $this->expectExceptionMessage('Invalid encoding: "foobar"');
         $config->getEncoding();
+    }
+
+    public function testValuesAreReadFromTheCurrentStoreScope()
+    {
+        $store = $this->createMock(StoreInterface::class);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->expects($this->once())
+            ->method('getValue')
+            ->with('yireo_webp2/settings/enabled', ScopeInterface::SCOPE_STORE, $store)
+            ->willReturn('1');
+
+        $config = new Config($scopeConfig, $storeManager, $this->createMock(NextGenImagesConfig::class));
+        $this->assertTrue($config->enabled());
+    }
+
+    public function testGetQualityLevelFallsBackToMinimumOnNonNumericValue()
+    {
+        $this->assertSame(1, $this->getConfig('abc')->getQualityLevel());
     }
 
     private function getConfig($value = null, ?NextGenImagesConfig $nextGenImagesConfig = null): Config

@@ -162,4 +162,53 @@ class ConvertWrapperTest extends TestCase
         $this->assertFileExists($destination);
         $this->assertSame('image/webp', mime_content_type($destination));
     }
+
+    public function testConvertStopsAtFirstWorkingConvertor()
+    {
+        $source = $this->createJpegImage();
+        $destination = $this->tmpDir . '/source.webp';
+
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn(80);
+        $config->method('getEncoding')->willReturn('lossy');
+        $config->method('getConvertors')->willReturn(['foobar', 'gd', 'foobar']);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('debug');
+
+        $this->getConvertWrapper($config, $logger)->convert($source, $destination);
+
+        $this->assertSame('image/webp', mime_content_type($destination));
+    }
+
+    public function testConvertReplacesExistingWebpImageAndRemovesBackup()
+    {
+        $source = $this->createJpegImage();
+        $destination = $this->tmpDir . '/source.webp';
+        file_put_contents($destination, 'existing webp');
+
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn(80);
+        $config->method('getEncoding')->willReturn('lossy');
+        $config->method('getConvertors')->willReturn(['gd']);
+
+        $this->getConvertWrapper($config)->convert($source, $destination);
+
+        $this->assertSame('image/webp', mime_content_type($destination));
+        $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+    }
+
+    private function createJpegImage(): string
+    {
+        if (!function_exists('imagewebp') || !function_exists('imagejpeg')) {
+            $this->markTestSkipped('GD does not support JPEG and WebP');
+        }
+
+        $source = $this->tmpDir . '/source.jpg';
+        $gdImage = imagecreatetruecolor(20, 20);
+        imagefill($gdImage, 0, 0, (int)imagecolorallocate($gdImage, 0, 0, 255));
+        imagejpeg($gdImage, $source);
+
+        return $source;
+    }
 }

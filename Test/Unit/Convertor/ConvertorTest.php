@@ -3,7 +3,9 @@
 namespace Yireo\Webp2\Test\Unit\Convertor;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
+use Magento\Framework\Phrase;
 use Magento\Framework\View\Asset\File\NotFoundException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -432,6 +434,150 @@ class ConvertorTest extends TestCase
         $convertor->convertImage($image);
     }
 
+    public function testItWillWrapFileSystemExceptionOfSrcSetImage()
+    {
+        $imageFactory = $this->createMock(ImageFactory::class);
+        $imageFactory->method('createFromUrl')
+            ->willThrowException(new FileSystemException(new Phrase('Disk error')));
+
+        $convertor = $this->getConvertor($this->getConfigMock(), $this->getImageFileMock(), null, null, $imageFactory);
+        $image = new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg', '/test/foobar-2x.jpg 2x');
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('Unable to convert srcset image: Disk error');
+        $convertor->convertImage($image);
+    }
+
+    public function testItWillThrowExceptionWhenSrcSetWebpImageDoesNotExistAfterConversion()
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturnCallback(function (string $path) {
+            return $path !== '/tmp/pub/test/foobar-2x.webp';
+        });
+        $imageFile->method('needsConversion')->willReturn(true);
+
+        $imageFactory = $this->createMock(ImageFactory::class);
+        $imageFactory->method('createFromUrl')->willReturnCallback(function (string $url) {
+            return new Image('/tmp/pub' . $url, $url);
+        });
+
+        $convertor = $this->getConvertor($this->getConfigMock(), $imageFile, null, null, $imageFactory);
+        $image = new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg', '/test/foobar-2x.jpg 2x');
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('WebP path "/tmp/pub/test/foobar-2x.webp" does not exist after conversion');
+        $convertor->convertImage($image);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('getSymlinkedPaths')]
+    public function testConvertImageRejectsSymlinkedFolders(string $symlinkTarget, string $expectedMessage)
+    {
+        $fileDriver = $this->getFileDriverWithRealPaths([
+            '/tmp' => '/tmp',
+            '/tmp/pub' => '/tmp/pub',
+            '/tmp/pub/media' => '/tmp/pub/media',
+            '/tmp/pub/static' => '/tmp/pub/static',
+            '/tmp/pub/media/catalog/link' => $symlinkTarget,
+        ]);
+
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            null,
+            $fileDriver
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        $convertor->convertImage(new Image('/tmp/pub/media/catalog/link/foobar.jpg', '/foobar.jpg'));
+    }
+
+    public static function getSymlinkedPaths(): array
+    {
+        return [
+            'symlink outside of pub' => ['/etc', 'is outside of the media and static folders'],
+            'symlink into customer media' => ['/tmp/pub/media/customer', 'is inside a protected media folder'],
+        ];
+    }
+
+    public function testConvertImageAllowsSymlinkedFolderInsideMedia()
+    {
+        $fileDriver = $this->getFileDriverWithRealPaths([
+            '/tmp' => '/tmp',
+            '/tmp/pub' => '/tmp/pub',
+            '/tmp/pub/media' => '/tmp/pub/media',
+            '/tmp/pub/static' => '/tmp/pub/static',
+            '/tmp/pub/media/catalog/link' => '/tmp/pub/media/wysiwyg',
+        ]);
+
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->once())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            null,
+            $fileDriver
+        );
+
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/media/catalog/link/foobar.jpg', '/foobar.jpg'));
+        $this->assertSame('/foobar.webp', $webpImage->getUrl());
+    }
+
+    public function testConvertImageWrapsDirectoryListException()
+    {
+        $directoryList = $this->createMock(DirectoryList::class);
+        $directoryList->method('getRoot')->willReturn('/tmp');
+        $directoryList->method('getPath')
+            ->willThrowException(new FileSystemException(new Phrase('Unknown directory type')));
+
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            $directoryList
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('Unknown directory type');
+        $convertor->convertImage(new Image('/tmp/pub/media/foobar.jpg', '/foobar.jpg'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('getSupportedImages')]
+    public function testConvertImageAcceptsSupportedMimetypes(string $path, string $expectedPath)
+    {
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->once())->method('convert')->with($path, $expectedPath);
+
+        $convertor = $this->getConvertor($this->getConfigMock(), $this->getImageFileMock(), $convertWrapper);
+        $webpImage = $convertor->convertImage(new Image($path, '/test/' . basename($path)));
+
+        $this->assertSame($expectedPath, $webpImage->getPath());
+    }
+
+    public static function getSupportedImages(): array
+    {
+        return [
+            'jpg' => ['/tmp/pub/test/foobar.jpg', '/tmp/pub/test/foobar.webp'],
+            'jpeg' => ['/tmp/pub/test/foobar.jpeg', '/tmp/pub/test/foobar.webp'],
+            'png' => ['/tmp/pub/test/foobar.png', '/tmp/pub/test/foobar.webp'],
+        ];
+    }
+
     /**
      * @param bool $enabled
      * @param bool $allowImageCreation
@@ -468,6 +614,8 @@ class ConvertorTest extends TestCase
      * @param ConvertWrapper|null $convertWrapper
      * @param TargetImageFactory|null $targetImageFactory
      * @param ImageFactory|null $imageFactory
+     * @param DirectoryList|null $directoryList
+     * @param FileDriver|null $fileDriver
      * @return Convertor
      */
     private function getConvertor(
@@ -475,7 +623,9 @@ class ConvertorTest extends TestCase
         ?File $file = null,
         ?ConvertWrapper $convertWrapper = null,
         ?TargetImageFactory $targetImageFactory = null,
-        ?ImageFactory $imageFactory = null
+        ?ImageFactory $imageFactory = null,
+        ?DirectoryList $directoryList = null,
+        ?FileDriver $fileDriver = null
     ): Convertor {
         return new Convertor(
             $config ?? $this->createMock(Config::class),
@@ -483,9 +633,35 @@ class ConvertorTest extends TestCase
             $convertWrapper ?? $this->createMock(ConvertWrapper::class),
             $targetImageFactory ?? $this->getTargetImageFactory(),
             $imageFactory ?? $this->createMock(ImageFactory::class),
-            $this->getDirectoryList(),
-            $this->createMock(FileDriver::class)
+            $directoryList ?? $this->getDirectoryList(),
+            $fileDriver ?? $this->createMock(FileDriver::class)
         );
+    }
+
+    /**
+     * @param array<string, string> $realPaths
+     * @return FileDriver&MockObject
+     */
+    private function getFileDriverWithRealPaths(array $realPaths): FileDriver
+    {
+        $fileDriver = $this->createMock(FileDriver::class);
+        $fileDriver->method('getRealPath')->willReturnCallback(function (string $path) use ($realPaths) {
+            return $realPaths[$path] ?? false;
+        });
+
+        return $fileDriver;
+    }
+
+    /**
+     * @return File&MockObject
+     */
+    private function getImageFileMock(): File
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(true);
+
+        return $imageFile;
     }
 
     /**
