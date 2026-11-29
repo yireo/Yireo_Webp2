@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Remote storage: allow converting the local copy in `var/tmp` that `yireo/magento2-next-gen-images` creates of a remote image, by validating the folder of the original image instead (protected media folders like `customer` and `downloadable` stay rejected)
 
 ## [0.14.5] - 24 November 2026
 ### Security
