@@ -24,22 +24,31 @@ $script = <<<'SCRIPT'
         return image;
     }
 
-    document.addEventListener('after-product-item-image-update', ({detail: element}) => {
+    const yireoWebp2IsSupported = function () {
         if (typeof hasWebP != 'function') {
             console.error('[Yireo_WebP2] JavaScript function "hasWebP" does not exist');
+            return false;
+        }
+
+        return hasWebP();
+    }
+
+    document.addEventListener('after-product-item-image-update', ({detail: element}) => {
+        if (!yireoWebp2IsSupported()) {
             return;
         }
 
-        const imageUrl = element.src;
-        const webpUrl = imageUrl.replace(/.jpg$/, '.webp');
         const picture = element.closest('picture');
-        const webpSource = picture.querySelector('source[type="image/webp"]');
-        webpSource.srcset = webpUrl;
+        const webpSource = picture ? picture.querySelector('source[type="image/webp"]') : null;
+        if (!webpSource) {
+            return;
+        }
+
+        webpSource.srcset = element.src.replace(/\.(jpe?g|png)$/i, '.webp');
     });
 
     document.addEventListener('configurable-options-init', ({detail: optionConfig}) => {
-        if (typeof hasWebP != 'function') {
-            console.error('[Yireo_WebP2] JavaScript function "hasWebP" does not exist');
+        if (!yireoWebp2IsSupported()) {
             return;
         }
 
@@ -54,8 +63,7 @@ $script = <<<'SCRIPT'
     });
 
     document.addEventListener('gallery-init', ({detail: galleryData}) => {
-        if (typeof hasWebP != 'function') {
-            console.error('[Yireo_WebP2] JavaScript function "hasWebP" does not exist');
+        if (!yireoWebp2IsSupported()) {
             return;
         }
 
