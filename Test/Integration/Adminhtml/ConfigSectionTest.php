@@ -10,6 +10,10 @@ use Magento\TestFramework\TestCase\AbstractBackendController;
  */
 class ConfigSectionTest extends AbstractBackendController
 {
+    protected $resource = 'Yireo_Webp2::config';
+
+    protected $expectedNoAccessResponseCode = 302;
+
     protected $uri = 'backend/admin/system_config/edit/section/yireo_webp2';
 
     public function testIfConfigSectionContainsAllFields()
@@ -32,6 +36,6 @@ class ConfigSectionTest extends AbstractBackendController
     public function testIfAclResourceExists()
     {
         $acl = $this->_objectManager->get(AclBuilder::class)->getAcl();
-        $this->assertTrue($acl->has('Yireo_Webp2::config'));
+        $this->assertTrue($acl->hasResource('Yireo_Webp2::config'));
     }
 }
