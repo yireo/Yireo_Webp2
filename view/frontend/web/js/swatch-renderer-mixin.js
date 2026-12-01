@@ -27,9 +27,12 @@ define([
                     return;
                 }
 
-                var webpImage = this._getWebpSourceUrl(this.element.parents('.product-item-info'));
+                var $container = this.element.parents('.product-item-info'),
+                    webpImage = this._getWebpSourceUrl($container);
+
                 if (webpImage) {
                     this.options.mediaGalleryInitial = [{'img': webpImage}];
+                    this._webpInitialSrcset = this._getWebpSource($container).attr('srcset');
                 }
             },
 
@@ -53,12 +56,39 @@ define([
                     return;
                 }
 
-                context.find('.product-image-photo').closest('picture').find('source').remove();
+                var $sources = context.find('.product-image-photo').closest('picture').find('source'),
+                    image = images && images[0] ? images[0].img : '';
+
+                if (!image) {
+                    return;
+                }
+
+                if (!/\.webp(\?|$)/i.test(image)) {
+                    $sources.remove();
+                    return;
+                }
+
+                $sources.filter('[type="image/webp"]').attr('srcset', this._getWebpSrcset(image));
+                $sources.not('[type="image/webp"]').remove();
+            },
+
+            _getWebpSrcset: function (image) {
+                var initial = this.options.mediaGalleryInitial;
+
+                if (this._webpInitialSrcset && initial && initial[0] && initial[0].img === image) {
+                    return this._webpInitialSrcset;
+                }
+
+                return image;
+            },
+
+            _getWebpSource: function ($container) {
+                return $container.find('.product-image-photo').closest('picture')
+                    .find('source[type="image/webp"]').first();
             },
 
             _getWebpSourceUrl: function ($container) {
-                var srcset = $container.find('.product-image-photo').closest('picture')
-                    .find('source[type="image/webp"]').first().attr('srcset');
+                var srcset = this._getWebpSource($container).attr('srcset');
 
                 if (!srcset) {
                     return '';
