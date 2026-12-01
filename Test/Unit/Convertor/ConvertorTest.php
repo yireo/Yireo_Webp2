@@ -662,6 +662,105 @@ class ConvertorTest extends TestCase
         return $targetImageFactory;
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('getFileSizes')]
+    public function testConvertImageSkipsWebpImageThatIsNotSmallerThanSource(int $webpSize)
+    {
+        $config = $this->getConfigMock();
+        $config->method('skipLargerWebp')->willReturn(true);
+
+        $convertor = $this->getConvertor(
+            $config,
+            $this->getImageFileMock(),
+            null,
+            null,
+            null,
+            null,
+            $this->getFileDriverWithSizes(['/tmp/pub/test/foobar.jpg' => 1000, '/tmp/pub/test/foobar.webp' => $webpSize])
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('WebP image "/tmp/pub/test/foobar.webp" is not smaller than the original image');
+        $convertor->convertImage(new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg'));
+    }
+
+    public static function getFileSizes(): array
+    {
+        return [
+            'larger' => [3500],
+            'equal' => [1000],
+        ];
+    }
+
+    public function testConvertImageReturnsWebpImageThatIsSmallerThanSource()
+    {
+        $config = $this->getConfigMock();
+        $config->method('skipLargerWebp')->willReturn(true);
+
+        $convertor = $this->getConvertor(
+            $config,
+            $this->getImageFileMock(),
+            null,
+            null,
+            null,
+            null,
+            $this->getFileDriverWithSizes(['/tmp/pub/test/foobar.jpg' => 1000, '/tmp/pub/test/foobar.webp' => 600])
+        );
+
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg'));
+        $this->assertSame('/tmp/pub/test/foobar.webp', $webpImage->getPath());
+    }
+
+    public function testConvertImageReturnsLargerWebpImageWhenSizeCheckIsDisabled()
+    {
+        $config = $this->getConfigMock();
+        $config->method('skipLargerWebp')->willReturn(false);
+        $fileDriver = $this->getFileDriverWithSizes([]);
+        $fileDriver->expects($this->never())->method('stat');
+
+        $convertor = $this->getConvertor($config, $this->getImageFileMock(), null, null, null, null, $fileDriver);
+
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg'));
+        $this->assertSame('/tmp/pub/test/foobar.webp', $webpImage->getPath());
+    }
+
+    public function testConvertImageChecksSizeWhenConversionIsNotNeeded()
+    {
+        $config = $this->getConfigMock();
+        $config->method('skipLargerWebp')->willReturn(true);
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(false);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $config,
+            $imageFile,
+            $convertWrapper,
+            null,
+            null,
+            null,
+            $this->getFileDriverWithSizes(['/tmp/pub/test/foobar.jpg' => 1000, '/tmp/pub/test/foobar.webp' => 3500])
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('is not smaller than the original image');
+        $convertor->convertImage(new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg'));
+    }
+
+    public function testConvertImageReturnsWebpImageWhenSizeCannotBeRead()
+    {
+        $config = $this->getConfigMock();
+        $config->method('skipLargerWebp')->willReturn(true);
+        $fileDriver = $this->createMock(FileDriver::class);
+        $fileDriver->method('stat')->willThrowException(new FileSystemException(new Phrase('Cannot stat')));
+
+        $convertor = $this->getConvertor($config, $this->getImageFileMock(), null, null, null, null, $fileDriver);
+
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg'));
+        $this->assertSame('/tmp/pub/test/foobar.webp', $webpImage->getPath());
+    }
+
     public function testConvertImageThrowsExceptionWhenFileContentIsNotSupported()
     {
         $convertWrapper = $this->createMock(ConvertWrapper::class);
@@ -802,6 +901,20 @@ class ConvertorTest extends TestCase
         $fileDriver = $this->createMock(FileDriver::class);
         $fileDriver->method('getRealPath')->willReturnCallback(function (string $path) use ($realPaths) {
             return $realPaths[$path] ?? false;
+        });
+
+        return $fileDriver;
+    }
+
+    /**
+     * @param array<string, int> $sizes
+     * @return FileDriver&MockObject
+     */
+    private function getFileDriverWithSizes(array $sizes): FileDriver
+    {
+        $fileDriver = $this->createMock(FileDriver::class);
+        $fileDriver->method('stat')->willReturnCallback(function (string $path) use ($sizes) {
+            return ['size' => $sizes[$path] ?? 0];
         });
 
         return $fileDriver;
