@@ -24,7 +24,7 @@
         "magento/module-swatches": "^100.0",
         "php": ">=8.2 <8.6",
         "psr/log": "^1 || ^2 || ^3",
-        "rosell-dk/webp-convert": "^2.0",
+        "rosell-dk/webp-convert": "^2.6",
         "yireo/magento2-next-gen-images": "^0.5.18"
     },
     "require-dev": {
