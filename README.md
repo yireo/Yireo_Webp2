@@ -65,6 +65,9 @@ In that case, add the WebP URL to the data that is passed to your JavaScript com
 #### Do swatches in Hyvä product lists switch the WebP image?
 Yes. When a swatch is selected, Hyvä dispatches an `update-gallery-<productId>` event that only changes the `src` of the `<img>`. The template `view/frontend/templates/hyva/product-list-image-webp.phtml` updates the WebP `<source>` of the `<picture>` as well, using the WebP image of the swatch response. Product list images are picked up once the page is loaded. If you add product cards later on (for instance via AJAX), call `window.yireoWebp2BindProductListImages(element)` for the new HTML.
 
+#### Does this module work with a strict Content Security Policy (CSP)?
+Yes. The Hyvä templates under `view/frontend/templates/hyva/` add static inline scripts, which are whitelisted by their `sha256` hash in `etc/csp_whitelist.xml`. Unlike a nonce, a hash keeps working on pages served from the Full Page Cache or Varnish. If you override one of these templates in your theme and change the script, the hash no longer matches: Add the hash of your own script to a `csp_whitelist.xml` file in your own module.
+
 #### How do I know WebP is used?
 Make sure to test things with the obvious caches disabled (Full Page Cache, Block HTML Cache). Once this extension is working, catalog images (like on a category page) should be replaced with: Their `<img>` tag should be replaced with a `<picture>` tag that lists both the old image and the new WebP image. If the conversion from the old image to WebP goes well.
 
