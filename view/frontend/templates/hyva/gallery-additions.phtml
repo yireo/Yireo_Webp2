@@ -44,7 +44,7 @@ $script = <<<'SCRIPT'
             return;
         }
 
-        webpSource.srcset = element.src.replace(/\.(jpe?g|png)$/i, '.webp');
+        webpSource.srcset = element.src;
     });
 
     document.addEventListener('configurable-options-init', ({detail: optionConfig}) => {
