@@ -662,16 +662,6 @@ class ConvertorTest extends TestCase
         return $targetImageFactory;
     }
 
-    /**
-     * @param Config|null $config
-     * @param File|null $file
-     * @param ConvertWrapper|null $convertWrapper
-     * @param TargetImageFactory|null $targetImageFactory
-     * @param ImageFactory|null $imageFactory
-     * @param DirectoryList|null $directoryList
-     * @param FileDriver|null $fileDriver
-     * @return Convertor
-     */
     public function testConvertImageThrowsExceptionWhenFileContentIsNotSupported()
     {
         $convertWrapper = $this->createMock(ConvertWrapper::class);
@@ -759,6 +749,17 @@ class ConvertorTest extends TestCase
         $convertor->convertImage(new Image('/tmp/pub/test/foobar.png', '/test/foobar.png'));
     }
 
+    /**
+     * @param Config|null $config
+     * @param File|null $file
+     * @param ConvertWrapper|null $convertWrapper
+     * @param TargetImageFactory|null $targetImageFactory
+     * @param ImageFactory|null $imageFactory
+     * @param DirectoryList|null $directoryList
+     * @param FileDriver|null $fileDriver
+     * @param Mime|null $mime
+     * @return Convertor
+     */
     private function getConvertor(
         ?Config $config = null,
         ?File $file = null,
