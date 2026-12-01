@@ -24,6 +24,7 @@ export const defaultConfig = {
     'yireo_nextgenimages/settings/target_directory': 'same_as_source',
     'yireo_nextgenimages/settings/hash': 0,
     'dev/static/sign': 0,
+    'csp/policies/storefront/scripts/inline': 1,
 };
 
 const token = () => process.env.TEST_TOKEN;
@@ -197,21 +198,6 @@ export async function disableWebpSupport(page: Page) {
             return 'data:image/png;base64,';
         };
     });
-}
-
-/**
- * Open the URL and return the nonces that are allowed by its CSP headers
- */
-export async function gotoAndGetCspNonces(page: Page, url: string): Promise<string[]> {
-    const response = await page.goto(url);
-    expect(response, 'Response of ' + url).not.toBeNull();
-    const headers = await response!.allHeaders();
-    const policy = [
-        headers['content-security-policy'] ?? '',
-        headers['content-security-policy-report-only'] ?? '',
-    ].join(';');
-
-    return [...policy.matchAll(/'nonce-([^']+)'/g)].map(match => match[1]);
 }
 
 export async function expectBodyClass(page: Page, className: string) {

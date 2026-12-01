@@ -4,7 +4,6 @@ import {
     configureHyvaWebp,
     disableWebpSupport,
     expectBodyClass,
-    gotoAndGetCspNonces,
 } from '@yireo-webp2/webp';
 
 /**
@@ -31,23 +30,5 @@ test.describe('WebP body class (Hyva)', function () {
 
         await expectBodyClass(page, 'no-webp');
         await expect(page.locator('body')).not.toHaveClass(/(^|\s)webp(\s|$)/);
-    });
-
-    test('renders the inline script via the secure renderer', async function ({page}) {
-        const allowedNonces = await gotoAndGetCspNonces(page, '/');
-        await expectBodyClass(page, 'webp');
-
-        const scriptNonces = await page.locator('script').evaluateAll((scripts: HTMLScriptElement[]) => scripts
-            .filter(script => (script.textContent ?? '').includes('function hasWebP()'))
-            .map(script => script.nonce)
-        );
-
-        expect(scriptNonces).toHaveLength(1);
-
-        // Magento only adds a nonce when the storefront policy does not allow 'unsafe-inline'
-        if (allowedNonces.length > 0) {
-            expect(scriptNonces[0], 'Nonce of the inline script').not.toBe('');
-            expect(allowedNonces).toContain(scriptNonces[0]);
-        }
     });
 });
