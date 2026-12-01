@@ -1,0 +1,9 @@
+<?php declare(strict_types=1);
+
+/** @var $block \Magento\Framework\View\Element\Template */
+/** @var $escaper \Magento\Framework\Escaper */
+/** @var $htmlProvider \Yireo\Webp2\Test\Utils\PageBuilderHtmlProvider */
+$htmlProvider = $block->getHtmlProvider();
+?>
+<h1><?= $escaper->escapeHtml($block->getNameInLayout()) ?></h1>
+<?= /* @noEscape */ $htmlProvider->getBannerHtml() ?>
