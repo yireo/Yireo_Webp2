@@ -9,13 +9,27 @@ define([
     return function (widget) {
         $.widget('mage.SwatchRenderer', widget, {
             _init: function () {
-                this._super();
-                if (hasWebP()) {
+                if (hasWebP() && this.options.jsonConfig && !_.isEmpty(this.options.jsonConfig.images)) {
                     $.each(this.options.jsonConfig.images, (function (key, imagesData) {
                         $.each(imagesData, (function (key, imageData) {
                             this._replaceImageData(imageData);
                         }).bind(this));
                     }).bind(this));
+                }
+
+                this._super();
+            },
+
+            _create: function () {
+                this._super();
+
+                if (!hasWebP() || this._determineProductData().isInProductView) {
+                    return;
+                }
+
+                var webpImage = this._getWebpSourceUrl(this.element.parents('.product-item-info'));
+                if (webpImage) {
+                    this.options.mediaGalleryInitial = [{'img': webpImage}];
                 }
             },
 
@@ -30,10 +44,27 @@ define([
                 }
 
                 this._super($this, response, isInProductView);
+            },
 
-                var productData = this._determineProductData();
-                let $pictureTag = $('.product-image-container-' + productData.productId + ' picture');
-                $pictureTag.find('source').remove();
+            updateBaseImage: function (images, context, isInProductView) {
+                this._super(images, context, isInProductView);
+
+                if (isInProductView) {
+                    return;
+                }
+
+                context.find('.product-image-photo').closest('picture').find('source').remove();
+            },
+
+            _getWebpSourceUrl: function ($container) {
+                var srcset = $container.find('.product-image-photo').closest('picture')
+                    .find('source[type="image/webp"]').first().attr('srcset');
+
+                if (!srcset) {
+                    return '';
+                }
+
+                return srcset.split(',')[0].trim().split(/\s+/)[0];
             },
 
             _replaceImageData: function (imageData) {
