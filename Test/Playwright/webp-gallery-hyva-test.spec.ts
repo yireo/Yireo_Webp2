@@ -68,15 +68,15 @@ test.describe('WebP gallery (Hyva)', function () {
             return picture.querySelector('source')!.srcset;
         });
 
-        expect(srcset).toMatch(/\/media\/new\.webp$/);
+        expect(srcset).toMatch(/\/media\/new\.jpg$/);
         expect(pageErrors).toEqual([]);
     });
 
-    test('rewrites PNG and JPEG images to WebP on "after-product-item-image-update"', async function ({page}) {
+    test('does not guess a WebP URL on "after-product-item-image-update"', async function ({page}) {
         for (const imageUrl of ['/media/new.png', '/media/new.jpeg', '/media/new.jpg']) {
             const result = await updateProductItemImage(page, `<source type="image/webp" srcset="/media/old.webp"><img src="${imageUrl}" alt="">`);
             expect(result.errors, `Errors for ${imageUrl}`).toEqual([]);
-            expect(result.srcset, `WebP source for ${imageUrl}`).toMatch(/\/media\/new\.webp$/);
+            expect(result.srcset, `WebP source for ${imageUrl}`).toMatch(new RegExp(imageUrl.replace(/\./g, '\\.') + '$'));
         }
     });
 
