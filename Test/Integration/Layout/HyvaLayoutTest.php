@@ -35,12 +35,13 @@ class HyvaLayoutTest extends TestCase
     {
         $bodyClassBlock = ['yireo_webp2.add-webp-class-to-body' => 'Yireo_Webp2::hyva/add-webp-class-to-body.phtml'];
         $galleryBlock = ['yireo_webp2.gallery-additions' => 'Yireo_Webp2::hyva/gallery-additions.phtml'];
+        $minicartBlock = ['yireo_webp2.minicart-webp-images' => 'Yireo_Webp2::hyva/minicart-webp-images.phtml'];
 
         return [
-            'hyva_default' => ['hyva_default', $bodyClassBlock, ['yireo_webp2.gallery-additions']],
+            'hyva_default' => ['hyva_default', $bodyClassBlock + $minicartBlock, ['yireo_webp2.gallery-additions']],
             'hyva_catalog_product_view' => ['hyva_catalog_product_view', $galleryBlock, ['yireo_webp2.add-webp-class-to-body']],
             'hyva_catalog_category_view' => ['hyva_catalog_category_view', $galleryBlock, ['yireo_webp2.add-webp-class-to-body']],
-            'default' => ['default', [], ['yireo_webp2.add-webp-class-to-body', 'yireo_webp2.gallery-additions']],
+            'default' => ['default', [], ['yireo_webp2.add-webp-class-to-body', 'yireo_webp2.gallery-additions', 'yireo_webp2.minicart-webp-images']],
         ];
     }
 }
