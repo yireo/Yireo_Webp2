@@ -37,7 +37,7 @@ class ImageConversionTest extends Common
             $image = $this->_objectManager->get(ImageFactory::class)->createFromPath($imagePath);
             $convertedImage = $this->_objectManager->get(Convertor::class)->convertImage($image);
 
-            $expectedPath = preg_replace('/\.(jpg|png)$/', '.webp', $imagePath);
+            $expectedPath = $imagePath . '.webp';
             $this->assertSame($expectedPath, $convertedImage->getPath());
             $this->assertFileExists($convertedImage->getPath());
             $this->assertStringEndsWith('.webp', $convertedImage->getUrl());

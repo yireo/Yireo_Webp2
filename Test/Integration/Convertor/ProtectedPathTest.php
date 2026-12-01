@@ -40,7 +40,7 @@ class ProtectedPathTest extends Common
         $webpImage = $this->_objectManager->get(Convertor::class)
             ->convertImage(new Image($imagePath, '/media/catalog/product/yireo_webp2_test/flowers.jpg'));
 
-        $this->assertSame(dirname($imagePath) . '/flowers.webp', $webpImage->getPath());
+        $this->assertSame(dirname($imagePath) . '/flowers.jpg.webp', $webpImage->getPath());
         $this->assertFileExists($webpImage->getPath());
     }
 
@@ -63,7 +63,7 @@ class ProtectedPathTest extends Common
             $this->assertStringContainsString('is inside a protected media folder', $exception->getMessage());
         }
 
-        $this->assertFileDoesNotExist(dirname($imagePath) . '/flowers.webp');
+        $this->assertFileDoesNotExist(dirname($imagePath) . '/flowers.jpg.webp');
     }
 
     private function fixtureMediaImage(string $subfolder): string

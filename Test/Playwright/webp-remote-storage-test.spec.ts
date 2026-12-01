@@ -67,7 +67,7 @@ test.describe('WebP images with remote storage', function () {
 
         const tmpFolder = magentoRoot + '/var/tmp/media/wysiwyg/home';
         expect(existsSync(tmpFolder + '/home-main.jpg'), 'Temporary copy of source image').toBe(false);
-        expect(existsSync(tmpFolder + '/home-main.webp'), 'Temporary copy of WebP image').toBe(false);
+        expect(existsSync(tmpFolder + '/home-main.jpg.webp'), 'Temporary copy of WebP image').toBe(false);
     });
 
     /**

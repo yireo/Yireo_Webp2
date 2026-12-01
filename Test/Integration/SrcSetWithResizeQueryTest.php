@@ -30,6 +30,6 @@ class SrcSetWithResizeQueryTest extends Common
             '/\.webp\?width=200&height=200&image-type=small_image 2x/',
             $source
         );
-        $this->assertStringNotContainsString('.jpg', $source);
+        $this->assertDoesNotMatchRegularExpression('/\.jpg(?!\.webp)/', $source);
     }
 }

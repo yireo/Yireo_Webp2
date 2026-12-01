@@ -100,7 +100,7 @@ export async function gotoProduct(page: Page) {
  *
  * In developer mode, static files are only published once they are requested, while WebP images can only be
  * generated for (or detected as) existing files. So the page is opened once, all images and their WebP counterparts
- * (like the shipped flowers.webp) are requested and then the page is opened again. A unique parameter bypasses the
+ * (like the shipped flowers.jpg.webp) are requested and then the page is opened again. A unique parameter bypasses the
  * Full Page Cache.
  */
 export async function gotoTestCase(page: Page, testCase: string) {
@@ -114,7 +114,7 @@ export async function gotoTestCase(page: Page, testCase: string) {
     for (const imageUrl of imageUrls) {
         if (imageUrl.startsWith(new URL(page.url()).origin)) {
             await page.request.get(imageUrl);
-            await page.request.get(imageUrl.replace(/\.(jpg|jpeg|png)$/, '.webp'));
+            await page.request.get(imageUrl.replace(/\.(jpg|jpeg|png)$/, '$&.webp'));
         }
     }
 
@@ -150,7 +150,7 @@ export async function expectWebpPicture(page: Page, imageName: string) {
 
     const srcset = (await source.getAttribute('srcset')) ?? '';
     const webpUrl = srcset.trim().split(/\s+/)[0];
-    expect(webpUrl).toMatch(new RegExp(`/${imageName}\\.webp$`));
+    expect(webpUrl).toMatch(new RegExp(`/${imageName}\\.(jpg|jpeg|png)\\.webp$`));
 
     const response = await page.request.get(webpUrl);
     expect(response.status(), `Status of ${webpUrl}`).toBe(200);

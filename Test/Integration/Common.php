@@ -87,7 +87,7 @@ class Common extends AbstractController
         }
 
         foreach ($images as $image) {
-            $webPImage = preg_replace('/\.(png|jpg)$/', '.webp', $image);
+            $webPImage = $image . '.webp';
             $debugMsg = 'Asserting that body contains "' . $webPImage . '": ' . $html;
             $this->assertTrue((bool)strpos($body, $webPImage), $debugMsg);
         }
