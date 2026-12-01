@@ -127,6 +127,8 @@ class Convertor implements ConvertorInterface
             throw new ConvertorException('WebP path "'.$webpImage->getPath().'" does not exist after conversion');
         }
 
+        $this->assertSmallerThanSource($image->getPath(), $webpImage->getPath());
+
         if (!empty($image->getSrcSet())) {
             $webpImage->setSrcSet($this->convertSrcSet($image));
         }
@@ -179,6 +181,37 @@ class Convertor implements ConvertorInterface
         if (!in_array($image->getMimetype(), self::SUPPORTED_MIMETYPES)) {
             throw new ConvertorException('The mimetype "'.$image->getMimetype().'" is not supported');
         }
+    }
+
+    /**
+     * @param string $sourceImagePath
+     * @param string $webpImagePath
+     * @throws ConvertorException
+     */
+    private function assertSmallerThanSource(string $sourceImagePath, string $webpImagePath): void
+    {
+        if (!$this->config->skipLargerWebp()) {
+            return;
+        }
+
+        $sourceSize = $this->getFileSize($sourceImagePath);
+        $webpSize = $this->getFileSize($webpImagePath);
+        if ($sourceSize === null || $webpSize === null || $webpSize < $sourceSize) {
+            return;
+        }
+
+        throw new ConvertorException('WebP image "'.$webpImagePath.'" is not smaller than the original image');
+    }
+
+    private function getFileSize(string $path): ?int
+    {
+        try {
+            $stat = $this->fileDriver->stat($path);
+        } catch (FileSystemException $exception) {
+            return null;
+        }
+
+        return isset($stat['size']) ? (int)$stat['size'] : null;
     }
 
     /**

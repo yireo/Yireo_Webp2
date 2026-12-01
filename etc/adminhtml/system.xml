@@ -34,6 +34,14 @@
                         <field id="*/*/enabled">1</field>
                     </depends>
                 </field>
+                <field id="skip_larger_webp" translate="label" type="select" sortOrder="2" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Skip WebP images larger than the original</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[When enabled, a WebP image that is not smaller than its original image is not used, so the original image is served instead.]]></comment>
+                    <depends>
+                        <field id="*/*/enabled">1</field>
+                    </depends>
+                </field>
                 <field id="module_version" translate="label" type="select" sortOrder="3" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Module version</label>
                     <frontend_model>Yireo\Webp2\VirtualType\Block\Adminhtml\System\Config\ModuleVersion</frontend_model>

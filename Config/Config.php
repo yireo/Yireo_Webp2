@@ -90,6 +90,14 @@ class Config implements ArgumentInterface
     }
 
     /**
+     * @return bool
+     */
+    public function skipLargerWebp(): bool
+    {
+        return (bool)$this->getValue('yireo_webp2/settings/skip_larger_webp');
+    }
+
+    /**
      * @return string[]
      * @throws InvalidConvertorException
      */
