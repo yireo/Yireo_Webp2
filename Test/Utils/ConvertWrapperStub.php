@@ -15,6 +15,6 @@ class ConvertWrapperStub extends ConvertWrapper
      */
     public function convert(string $sourceImageFilename, string $destinationImageFilename): void
     {
-        copy($sourceImageFilename, $destinationImageFilename);
+        file_put_contents($destinationImageFilename, substr((string)file_get_contents($sourceImageFilename), 0, -1));
     }
 }
