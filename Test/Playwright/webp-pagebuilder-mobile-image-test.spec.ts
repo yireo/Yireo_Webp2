@@ -12,10 +12,10 @@ async function getBackgroundStyles(page: Page): Promise<string> {
  */
 async function gotoPageBuilderTestCase(page: Page) {
     await page.goto(testCaseUrl());
-    const imageUrls = (await getBackgroundStyles(page)).match(/https?:\/\/[^)]+\.(jpg|jpeg|png|webp)/g) ?? [];
+    const imageUrls = (await getBackgroundStyles(page)).match(/https?:\/\/[^)'"\s]+?\.(jpg|jpeg|png)(?=[)'"])/g) ?? [];
     for (const imageUrl of imageUrls) {
         await page.request.get(imageUrl);
-        await page.request.get(imageUrl.replace(/\.(jpg|jpeg|png)$/, '.webp'));
+        await page.request.get(imageUrl + '.webp');
     }
 
     await page.goto(testCaseUrl());
@@ -38,13 +38,16 @@ test.describe('WebP PageBuilder mobile image (Luma)', function () {
         await gotoPageBuilderTestCase(page);
 
         const styles = await getBackgroundStyles(page);
-        expect(styles).toMatch(/@media[^{]+\{[^{]+\{background-image: url\([^)]+\/flowers\.webp\)/);
-        expect(styles).not.toContain('flowers.jpg');
+        expect(styles).toMatch(new RegExp(
+            '@media[^{]+\\{[^{]+\\{background-image: url\\([^)]+/flowers\\.jpg\\); '
+            + 'background-image: image-set\\(url\\(\'[^\']+/flowers\\.jpg\\.webp\'\\) type\\(\'image/webp\'\\), '
+            + 'url\\(\'[^\']+/flowers\\.jpg\'\\) type\\(\'image/jpeg\'\\)\\)'
+        ));
 
         const backgroundImage = await getBannerBackgroundImage(page);
-        expect(backgroundImage).toMatch(/\/flowers\.webp"?\)$/);
+        expect(backgroundImage).toMatch(/^image-set\(url\("[^"]+\/flowers\.jpg\.webp"\)( [\d.]+dppx)? type\("image\/webp"\)/);
 
-        const webpUrl = backgroundImage.replace(/^url\("?|"?\)$/g, '');
+        const webpUrl = backgroundImage.replace(/^image-set\(url\("([^"]+)".*$/, '$1');
         const response = await page.request.get(webpUrl);
         expect(response.status(), `Status of ${webpUrl}`).toBe(200);
         expect(response.headers()['content-type']).toContain('image/webp');
@@ -56,7 +59,9 @@ test.describe('WebP PageBuilder mobile image (Luma)', function () {
         await page.setViewportSize({width: 1280, height: 800});
         await gotoPageBuilderTestCase(page);
 
-        expect(await getBannerBackgroundImage(page)).toMatch(/\/goku\.(jpg|webp)"?\)$/);
+        const backgroundImage = await getBannerBackgroundImage(page);
+        expect(backgroundImage).toContain('/goku.jpg');
+        expect(backgroundImage).not.toContain('/flowers.');
     });
 
     test('leaves the background images alone when CSS backgrounds are not converted', async function ({page}) {
