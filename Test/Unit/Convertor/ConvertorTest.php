@@ -5,6 +5,7 @@ namespace Yireo\Webp2\Test\Unit\Convertor;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
+use Magento\Framework\Filesystem\Driver\File\Mime;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Phrase;
 use Magento\Framework\View\Asset\File\NotFoundException;
@@ -256,7 +257,8 @@ class ConvertorTest extends TestCase
             $targetImageFactory,
             $imageFactory,
             $this->getDirectoryList(),
-            $this->createMock(FileDriver::class)
+            $this->createMock(FileDriver::class),
+            $this->getMimeMock()
         );
 
         $image = new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg', $givenSrcSet);
@@ -670,6 +672,93 @@ class ConvertorTest extends TestCase
      * @param FileDriver|null $fileDriver
      * @return Convertor
      */
+    public function testConvertImageThrowsExceptionWhenFileContentIsNotSupported()
+    {
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+        $mime = $this->getMimeMock('image/webp');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            null,
+            null,
+            $mime
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage(
+            'Source "/tmp/pub/test/foobar.png" has mimetype "image/webp" which is not supported'
+        );
+        $convertor->convertImage(new Image('/tmp/pub/test/foobar.png', '/test/foobar.png'));
+    }
+
+    public function testConvertImageConvertsJpegContentWithPngExtension()
+    {
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->once())
+            ->method('convert')
+            ->with('/tmp/pub/test/foobar.png', '/tmp/pub/test/foobar.webp');
+        $mime = $this->createMock(Mime::class);
+        $mime->expects($this->once())
+            ->method('getMimeType')
+            ->with('/tmp/pub/test/foobar.png')
+            ->willReturn('image/jpeg');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            null,
+            null,
+            $mime
+        );
+
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/test/foobar.png', '/test/foobar.png'));
+        $this->assertSame('/tmp/pub/test/foobar.webp', $webpImage->getPath());
+    }
+
+    public function testConvertImageSkipsFileContentCheckWhenConversionIsNotNeeded()
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(false);
+        $mime = $this->createMock(Mime::class);
+        $mime->expects($this->never())->method('getMimeType');
+
+        $convertor = $this->getConvertor($this->getConfigMock(), $imageFile, null, null, null, null, null, $mime);
+        $webpImage = $convertor->convertImage(new Image('/tmp/pub/test/foobar.png', '/test/foobar.png'));
+        $this->assertSame('/tmp/pub/test/foobar.webp', $webpImage->getPath());
+    }
+
+    public function testConvertImageThrowsExceptionWhenFileContentCannotBeRead()
+    {
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+        $mime = $this->createMock(Mime::class);
+        $mime->method('getMimeType')->willThrowException(new FileSystemException(new Phrase('Unreadable')));
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            null,
+            null,
+            null,
+            $mime
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('Unreadable');
+        $convertor->convertImage(new Image('/tmp/pub/test/foobar.png', '/test/foobar.png'));
+    }
+
     private function getConvertor(
         ?Config $config = null,
         ?File $file = null,
@@ -677,7 +766,8 @@ class ConvertorTest extends TestCase
         ?TargetImageFactory $targetImageFactory = null,
         ?ImageFactory $imageFactory = null,
         ?DirectoryList $directoryList = null,
-        ?FileDriver $fileDriver = null
+        ?FileDriver $fileDriver = null,
+        ?Mime $mime = null
     ): Convertor {
         return new Convertor(
             $config ?? $this->createMock(Config::class),
@@ -686,8 +776,20 @@ class ConvertorTest extends TestCase
             $targetImageFactory ?? $this->getTargetImageFactory(),
             $imageFactory ?? $this->createMock(ImageFactory::class),
             $directoryList ?? $this->getDirectoryList(),
-            $fileDriver ?? $this->createMock(FileDriver::class)
+            $fileDriver ?? $this->createMock(FileDriver::class),
+            $mime ?? $this->getMimeMock()
         );
+    }
+
+    /**
+     * @return Mime&MockObject
+     */
+    private function getMimeMock(string $mimetype = 'image/jpeg'): Mime
+    {
+        $mime = $this->createMock(Mime::class);
+        $mime->method('getMimeType')->willReturn($mimetype);
+
+        return $mime;
     }
 
     /**

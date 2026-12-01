@@ -6,6 +6,7 @@ use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
+use Magento\Framework\Filesystem\Driver\File\Mime;
 use Magento\Framework\View\Asset\File\NotFoundException;
 use WebPConvert\Convert\Exceptions\ConversionFailed\InvalidInput\InvalidImageTypeException;
 use WebPConvert\Convert\Exceptions\ConversionFailedException;
@@ -29,6 +30,8 @@ class Convertor implements ConvertorInterface
         'downloadable',
         'import',
     ];
+
+    private const SUPPORTED_MIMETYPES = ['image/jpeg', 'image/jpg', 'image/png'];
 
     /**
      * @var Config
@@ -66,6 +69,11 @@ class Convertor implements ConvertorInterface
     private $fileDriver;
 
     /**
+     * @var Mime
+     */
+    private $mime;
+
+    /**
      * Convertor constructor.
      * @param Config $config
      * @param File $imageFile
@@ -74,6 +82,7 @@ class Convertor implements ConvertorInterface
      * @param ImageFactory $imageFactory
      * @param DirectoryList $directoryList
      * @param FileDriver $fileDriver
+     * @param Mime $mime
      */
     public function __construct(
         Config $config,
@@ -82,7 +91,8 @@ class Convertor implements ConvertorInterface
         TargetImageFactory $targetImageFactory,
         ImageFactory $imageFactory,
         DirectoryList $directoryList,
-        FileDriver $fileDriver
+        FileDriver $fileDriver,
+        Mime $mime
     ) {
         $this->config = $config;
         $this->imageFile = $imageFile;
@@ -91,6 +101,7 @@ class Convertor implements ConvertorInterface
         $this->imageFactory = $imageFactory;
         $this->directoryList = $directoryList;
         $this->fileDriver = $fileDriver;
+        $this->mime = $mime;
     }
 
     /**
@@ -146,6 +157,8 @@ class Convertor implements ConvertorInterface
             throw new ConvertorException('WebP conversion is not enabled');
         }
 
+        $this->assertSupportedFileContent($sourceImagePath);
+
         try {
             $this->convertWrapper->convert($sourceImagePath, $targetImagePath);
         } catch (InvalidImageTypeException|InvalidInputException|InvalidInputImageTypeException $e) {
@@ -163,8 +176,25 @@ class Convertor implements ConvertorInterface
      */
     private function assertSupportedMimetype(Image $image): void
     {
-        if (!in_array($image->getMimetype(), ['image/jpeg', 'image/jpg', 'image/png'])) {
+        if (!in_array($image->getMimetype(), self::SUPPORTED_MIMETYPES)) {
             throw new ConvertorException('The mimetype "'.$image->getMimetype().'" is not supported');
+        }
+    }
+
+    /**
+     * @param string $path
+     * @throws ConvertorException
+     */
+    private function assertSupportedFileContent(string $path): void
+    {
+        try {
+            $mimetype = $this->mime->getMimeType($path);
+        } catch (FileSystemException $exception) {
+            throw new ConvertorException($exception->getMessage());
+        }
+
+        if (!in_array($mimetype, self::SUPPORTED_MIMETYPES)) {
+            throw new ConvertorException('Source "'.$path.'" has mimetype "'.$mimetype.'" which is not supported');
         }
     }
 
