@@ -113,7 +113,7 @@ Not all JPEG and PNG images are fit for conversion to WebP. In the past, WebP ha
 Make sure your `cwebp` binary and PHP environment are up-to-date.
 
 #### PageBuilder background images (or their mobile images) are not converted
-PageBuilder renders background images (including the separate mobile image of rows, banners and sliders) as CSS backgrounds, not as `img` tags. CSS backgrounds are only converted when the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) of `Yireo_NextGenImages` is enabled. This setting is disabled by default. There is no fallback for CSS backgrounds, so browsers without WebP support will not display these images.
+PageBuilder renders background images (including the separate mobile image of rows, banners and sliders) as CSS backgrounds, not as `img` tags. CSS backgrounds are only converted when the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) of `Yireo_NextGenImages` is enabled. This setting is disabled by default. The original `background-image` is kept and an additional `image-set()` declaration with the WebP image is added, so browsers without WebP support keep displaying the original image.
 
 #### This sucks. It only works in some browsers.
 Don't complain to us. Instead, ask the other browser vendors to support this as well. And don't say this
