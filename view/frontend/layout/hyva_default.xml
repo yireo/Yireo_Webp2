@@ -4,6 +4,7 @@
     <body>
         <referenceContainer name="content">
             <block name="yireo_webp2.add-webp-class-to-body" template="Yireo_Webp2::hyva/add-webp-class-to-body.phtml"/>
+            <block name="yireo_webp2.gallery-additions" template="Yireo_Webp2::hyva/gallery-additions.phtml"/>
         </referenceContainer>
     </body>
 </page>

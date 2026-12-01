@@ -102,12 +102,63 @@ test.describe('WebP gallery (Hyva)', function () {
         expect(pageErrors).toEqual([]);
     });
 
-    test('only loads the gallery additions on product and category pages', async function ({page}) {
+    test('updates the WebP source with medium_webp on "yireo-nextgenimages-product-item-image-update"', async function ({page, pageErrors}) {
+        const result = await updateProductItemImageWithData(page, '<source type="image/webp" srcset="/media/old.webp"><img src="/media/new.jpg" alt="">', {medium: '/media/new.jpg', medium_webp: '/media/webp/new.webp?v=1'});
+
+        expect(result.errors).toEqual([]);
+        expect(result.srcset).toMatch(/\/media\/webp\/new\.webp\?v=1$/);
+        expect(pageErrors).toEqual([]);
+    });
+
+    test('removes the WebP source without medium_webp on "yireo-nextgenimages-product-item-image-update"', async function ({page}) {
+        const result = await updateProductItemImageWithData(page, '<source type="image/webp" srcset="/media/old.webp"><img src="/media/new.gif" alt="">', {medium: '/media/new.gif'});
+
+        expect(result.errors).toEqual([]);
+        expect(result.srcset).toBeNull();
+    });
+
+    test('adds a WebP source before the image on "yireo-nextgenimages-product-item-image-update"', async function ({page}) {
+        const result = await updateProductItemImageWithData(page, '<source type="image/avif" srcset="/media/old.avif"><img src="/media/new.jpg" alt="">', {medium: '/media/new.jpg', medium_webp: '/media/new.webp'});
+
+        expect(result.errors).toEqual([]);
+        expect(result.srcset).toMatch(/\/media\/new\.webp$/);
+        expect(result.children).toEqual(['SOURCE:image/avif', 'SOURCE:image/webp', 'IMG:']);
+    });
+
+    test('ignores "after-product-item-image-update" once image data has been received', async function ({page}) {
+        const srcset = await page.evaluate(() => {
+            const picture = document.createElement('picture');
+            picture.innerHTML = '<source type="image/webp" srcset="/media/old.webp"><img src="/media/new.jpg" alt="">';
+            document.body.appendChild(picture);
+
+            const element = picture.querySelector('img')!;
+            const image = {medium: '/media/new.jpg', medium_webp: '/media/cache/new.webp'};
+            document.dispatchEvent(new CustomEvent('yireo-nextgenimages-product-item-image-update', {detail: {element, image}}));
+            document.dispatchEvent(new CustomEvent('after-product-item-image-update', {detail: element}));
+            return picture.querySelector('source')!.srcset;
+        });
+
+        expect(srcset).toMatch(/\/media\/cache\/new\.webp$/);
+    });
+
+    test('ignores invalid event details', async function ({page, pageErrors}) {
+        await page.evaluate(() => {
+            document.dispatchEvent(new CustomEvent('yireo-nextgenimages-product-item-image-update', {detail: null}));
+            document.dispatchEvent(new CustomEvent('yireo-nextgenimages-product-item-image-update', {detail: {element: null, image: {}}}));
+            document.dispatchEvent(new CustomEvent('after-product-item-image-update', {detail: {element: null}}));
+        });
+
+        expect(pageErrors).toEqual([]);
+    });
+
+    test('loads the gallery additions on all Hyva pages', async function ({page}) {
         expect(await page.evaluate('typeof yireoWebp2ReplaceImage')).toBe('function');
 
-        await page.goto('/');
-        expect(await page.evaluate('typeof yireoWebp2ReplaceImage')).toBe('undefined');
-        expect(await page.evaluate(() => typeof (window as any).hasWebP)).toBe('function');
+        for (const url of ['/', '/catalogsearch/result/?q=webp']) {
+            await page.goto(url);
+            expect(await page.evaluate('typeof yireoWebp2ReplaceImage'), url).toBe('function');
+            expect(await page.evaluate(() => typeof (window as any).hasWebP), url).toBe('function');
+        }
     });
 });
 
@@ -155,6 +206,13 @@ test.describe('WebP gallery without WebP support (Hyva)', function () {
         expect(pageErrors).toEqual([]);
     });
 
+    test('keeps the WebP source on "yireo-nextgenimages-product-item-image-update"', async function ({page}) {
+        const result = await updateProductItemImageWithData(page, '<source type="image/webp" srcset="/media/old.webp"><img src="/media/new.jpg" alt="">', {medium: '/media/new.jpg', medium_webp: '/media/new.webp'});
+
+        expect(result.errors).toEqual([]);
+        expect(result.srcset).toMatch(/\/media\/old\.webp$/);
+    });
+
     test('keeps the WebP source on "after-product-item-image-update"', async function ({page}) {
         const result = await updateProductItemImage(page, '<source type="image/webp" srcset="/media/old.webp"><img src="/media/new.jpg" alt="">');
 
@@ -184,4 +242,28 @@ async function updateProductItemImage(page: Page, pictureHtml: string): Promise<
         const source = picture.querySelector('source[type="image/webp"]') as HTMLSourceElement | null;
         return {srcset: source ? source.srcset : null, errors};
     }, pictureHtml);
+}
+
+/**
+ * Dispatch "yireo-nextgenimages-product-item-image-update" for the image inside a new picture element, and return
+ * the resulting WebP srcset, the picture children plus any errors thrown by event listeners
+ */
+async function updateProductItemImageWithData(page: Page, pictureHtml: string, image: object): Promise<{srcset: string | null, children: string[], errors: string[]}> {
+    return page.evaluate(([html, image]: [string, object]) => {
+        const errors: string[] = [];
+        const onError = (event: ErrorEvent) => errors.push(event.message);
+        window.addEventListener('error', onError);
+
+        const picture = document.createElement('picture');
+        picture.innerHTML = html;
+        document.body.appendChild(picture);
+
+        const element = picture.querySelector('img')!;
+        document.dispatchEvent(new CustomEvent('yireo-nextgenimages-product-item-image-update', {detail: {element, image}}));
+
+        window.removeEventListener('error', onError);
+        const source = picture.querySelector('source[type="image/webp"]') as HTMLSourceElement | null;
+        const children = Array.from(picture.children).map(child => child.tagName + ':' + (child.getAttribute('type') || ''));
+        return {srcset: source ? source.srcset : null, children, errors};
+    }, [pictureHtml, image] as [string, object]);
 }

@@ -33,8 +33,43 @@ $script = <<<'SCRIPT'
         return hasWebP();
     }
 
+    let yireoWebp2HasProductItemImageData = false;
+
+    const yireoWebp2UpdateProductItemSource = function (element, webpUrl) {
+        const picture = element.closest('picture');
+        if (!picture) {
+            return;
+        }
+
+        let webpSource = picture.querySelector(':scope > source[type="image/webp"]');
+        if (!webpUrl) {
+            if (webpSource) {
+                webpSource.remove();
+            }
+
+            return;
+        }
+
+        if (!webpSource) {
+            webpSource = document.createElement('source');
+            webpSource.type = 'image/webp';
+            picture.insertBefore(webpSource, element.parentNode === picture ? element : null);
+        }
+
+        webpSource.srcset = webpUrl;
+    }
+
+    document.addEventListener('yireo-nextgenimages-product-item-image-update', ({detail}) => {
+        yireoWebp2HasProductItemImageData = true;
+        if (!detail || !detail.element || !detail.image || !yireoWebp2IsSupported()) {
+            return;
+        }
+
+        yireoWebp2UpdateProductItemSource(detail.element, detail.image.medium_webp);
+    });
+
     document.addEventListener('after-product-item-image-update', ({detail: element}) => {
-        if (!yireoWebp2IsSupported()) {
+        if (yireoWebp2HasProductItemImageData || !(element instanceof HTMLElement) || !yireoWebp2IsSupported()) {
             return;
         }
 

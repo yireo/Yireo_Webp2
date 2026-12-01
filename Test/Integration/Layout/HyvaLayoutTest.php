@@ -13,34 +13,37 @@ use PHPUnit\Framework\TestCase;
 class HyvaLayoutTest extends TestCase
 {
     #[DataProvider('getHandles')]
-    public function testIfHyvaHandlesAddBlocksToContent(string $handle, array $expectedBlocks, array $unexpectedBlocks)
+    public function testIfHyvaHandlesAddBlocksToContent(array $handles, array $expectedBlocks, array $unexpectedBlocks)
     {
         $layoutUpdate = Bootstrap::getObjectManager()->create(LayoutInterface::class)->getUpdate();
-        $layoutUpdate->addHandle($handle);
+        $layoutUpdate->addHandle($handles);
         $layoutUpdate->load();
         $xml = $layoutUpdate->asSimplexml();
 
         foreach ($expectedBlocks as $blockName => $template) {
             $blocks = $xml->xpath('//referenceContainer[@name="content"]/block[@name="' . $blockName . '"]');
-            $this->assertCount(1, $blocks, 'Block "' . $blockName . '" in handle "' . $handle . '"');
+            $this->assertCount(1, $blocks, 'Block "' . $blockName . '" in handles "' . implode(', ', $handles) . '"');
             $this->assertSame($template, (string)$blocks[0]['template']);
         }
 
         foreach ($unexpectedBlocks as $blockName) {
-            $this->assertCount(0, $xml->xpath('//block[@name="' . $blockName . '"]'), 'Block "' . $blockName . '" in handle "' . $handle . '"');
+            $this->assertCount(0, $xml->xpath('//block[@name="' . $blockName . '"]'), 'Block "' . $blockName . '" in handles "' . implode(', ', $handles) . '"');
         }
     }
 
     public static function getHandles(): array
     {
-        $bodyClassBlock = ['yireo_webp2.add-webp-class-to-body' => 'Yireo_Webp2::hyva/add-webp-class-to-body.phtml'];
-        $galleryBlock = ['yireo_webp2.gallery-additions' => 'Yireo_Webp2::hyva/gallery-additions.phtml'];
+        $hyvaBlocks = [
+            'yireo_webp2.add-webp-class-to-body' => 'Yireo_Webp2::hyva/add-webp-class-to-body.phtml',
+            'yireo_webp2.gallery-additions' => 'Yireo_Webp2::hyva/gallery-additions.phtml',
+        ];
 
         return [
-            'hyva_default' => ['hyva_default', $bodyClassBlock, ['yireo_webp2.gallery-additions']],
-            'hyva_catalog_product_view' => ['hyva_catalog_product_view', $galleryBlock, ['yireo_webp2.add-webp-class-to-body']],
-            'hyva_catalog_category_view' => ['hyva_catalog_category_view', $galleryBlock, ['yireo_webp2.add-webp-class-to-body']],
-            'default' => ['default', [], ['yireo_webp2.add-webp-class-to-body', 'yireo_webp2.gallery-additions']],
+            'hyva_default' => [['hyva_default'], $hyvaBlocks, []],
+            'hyva_catalog_product_view' => [['hyva_default', 'hyva_catalog_product_view'], $hyvaBlocks, []],
+            'hyva_catalog_category_view' => [['hyva_default', 'hyva_catalog_category_view'], $hyvaBlocks, []],
+            'hyva_catalogsearch_result_index' => [['hyva_default', 'hyva_catalogsearch_result_index'], $hyvaBlocks, []],
+            'default' => [['default'], [], array_keys($hyvaBlocks)],
         ];
     }
 }
