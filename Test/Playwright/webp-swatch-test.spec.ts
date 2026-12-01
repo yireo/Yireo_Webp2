@@ -80,13 +80,43 @@ test.describe('WebP swatch renderer (Luma)', function () {
 
                 resolve({
                     src: $('#webp-tile-1 .product-image-photo').attr('src'),
+                    srcset: $('#webp-tile-1 source').attr('srcset'),
+                    sources: $('#webp-tile-1 source').length,
+                    otherSrcset: $('#webp-tile-2 source').attr('srcset'),
+                });
+            });
+        }));
+
+        expect(result).toEqual({
+            src: '/media/child.webp',
+            srcset: '/media/child.webp',
+            sources: 1,
+            otherSrcset: '/media/tile-2.webp 1x, /media/tile-2-2x.webp 2x',
+        });
+        expect(pageErrors).toEqual([]);
+    });
+
+    test('removes the WebP source in a listing when the selected swatch image is no WebP', async function ({page, pageErrors}) {
+        await page.goto('/');
+        await addListingFixture(page);
+
+        const result = await page.evaluate(() => new Promise(resolve => {
+            (window as any).require(['jquery', 'Magento_Swatches/js/swatch-renderer'], ($: any) => {
+                const widget = Object.create($.mage.SwatchRenderer.prototype);
+                widget.element = $('#webp-tile-1 .swatch');
+                widget.options = $.extend(true, {}, $.mage.SwatchRenderer.prototype.options);
+                widget.updateBaseImage([{img: '/media/child.jpg'}], $('#webp-tile-1'), false);
+                widget.updateBaseImage([], $('#webp-tile-2'), false);
+
+                resolve({
+                    src: $('#webp-tile-1 .product-image-photo').attr('src'),
                     sources: $('#webp-tile-1 source').length,
                     otherSources: $('#webp-tile-2 source').length,
                 });
             });
         }));
 
-        expect(result).toEqual({src: '/media/child.webp', sources: 0, otherSources: 1});
+        expect(result).toEqual({src: '/media/child.jpg', sources: 0, otherSources: 1});
         expect(pageErrors).toEqual([]);
     });
 
@@ -98,6 +128,7 @@ test.describe('WebP swatch renderer (Luma)', function () {
         expect(await createListingWidget(page)).toEqual({
             initial: [{img: '/media/tile-1.webp'}],
             src: '/media/tile-1.webp',
+            srcset: '/media/tile-1.webp 1x, /media/tile-1-2x.webp 2x',
         });
         expect(pageErrors).toEqual([]);
     });
@@ -112,6 +143,7 @@ test.describe('WebP swatch renderer (Luma)', function () {
         expect(await createListingWidget(page)).toEqual({
             initial: [{img: '/media/tile-1.jpg'}],
             src: '/media/tile-1.jpg',
+            srcset: undefined,
         });
         expect(pageErrors).toEqual([]);
     });
@@ -150,11 +182,13 @@ async function createListingWidget(page: Page) {
             widget.options = $.extend(true, {}, $.mage.SwatchRenderer.prototype.options);
 
             widget._create();
+            widget.updateBaseImage([{img: '/media/child.webp'}], $('#webp-tile-1'), false);
             widget.updateBaseImage(widget.options.mediaGalleryInitial, $('#webp-tile-1'), false);
 
             resolve({
                 initial: widget.options.mediaGalleryInitial,
                 src: $('#webp-tile-1 .product-image-photo').attr('src'),
+                srcset: $('#webp-tile-1 source').attr('srcset'),
             });
         });
     }));
