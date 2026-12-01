@@ -259,7 +259,8 @@ class ConvertorTest extends TestCase
             $imageFactory,
             $this->getDirectoryList(),
             $this->createMock(FileDriver::class),
-            $this->getMimeMock()
+            $this->getMimeMock(),
+            $this->getRemoteStorageConfigMock(false)
         );
 
         $image = new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg', $givenSrcSet);

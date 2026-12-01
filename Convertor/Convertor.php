@@ -3,7 +3,6 @@
 namespace Yireo\Webp2\Convertor;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
-use Magento\Framework\App\ObjectManager;
 use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
@@ -76,7 +75,7 @@ class Convertor implements ConvertorInterface
     private $mime;
 
     /**
-     * @var RemoteStorageConfig|null
+     * @var RemoteStorageConfig
      */
     private $remoteStorageConfig;
 
@@ -90,7 +89,7 @@ class Convertor implements ConvertorInterface
      * @param DirectoryList $directoryList
      * @param FileDriver $fileDriver
      * @param Mime $mime
-     * @param RemoteStorageConfig|null $remoteStorageConfig
+     * @param RemoteStorageConfig $remoteStorageConfig
      */
     public function __construct(
         Config $config,
@@ -101,7 +100,7 @@ class Convertor implements ConvertorInterface
         DirectoryList $directoryList,
         FileDriver $fileDriver,
         Mime $mime,
-        ?RemoteStorageConfig $remoteStorageConfig = null
+        RemoteStorageConfig $remoteStorageConfig
     ) {
         $this->config = $config;
         $this->imageFile = $imageFile;
@@ -371,7 +370,7 @@ class Convertor implements ConvertorInterface
             return null;
         }
 
-        if (!$this->isInFolder($folder, $tmpFolder) || !$this->isRemoteStorageEnabled()) {
+        if (!$this->isInFolder($folder, $tmpFolder) || !$this->remoteStorageConfig->isEnabled()) {
             return null;
         }
 
@@ -388,20 +387,6 @@ class Convertor implements ConvertorInterface
         }
 
         return $this->resolvePath($this->directoryList->getRoot().$relativeFolder);
-    }
-
-    /**
-     * Check whether Magento's remote storage is enabled
-     *
-     * @return bool
-     */
-    private function isRemoteStorageEnabled(): bool
-    {
-        if ($this->remoteStorageConfig === null) {
-            $this->remoteStorageConfig = ObjectManager::getInstance()->get(RemoteStorageConfig::class);
-        }
-
-        return $this->remoteStorageConfig->isEnabled();
     }
 
     private function isInFolder(string $path, string $folder): bool
