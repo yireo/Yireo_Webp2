@@ -45,6 +45,7 @@ class InlineScriptTest extends TestCase
             ['Yireo_Webp2::hyva/add-webp-class-to-body.phtml', 'function hasWebP()'],
             ['Yireo_Webp2::hyva/gallery-additions.phtml', 'yireoWebp2ReplaceImage'],
             ['Yireo_Webp2::hyva/minicart-webp-images.phtml', "addEventListener('private-content-loaded'"],
+            ['Yireo_Webp2::hyva/product-list-image-webp.phtml', 'update-gallery-(\d+)(?:\.|$)/'],
         ];
     }
 
