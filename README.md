@@ -140,9 +140,9 @@ Yes. When Magento is configured to use image optimization parameters (**Stores >
 #### How can I convert WebP images manually from the CLI?
 Even though this extension (or actually its parent extension `Yireo_NextGenImages`) support a CLI (`bin/magento next-gen-images:convert`), using this extension for 1000s of images will definitely not be performant. If you want to convert all images at once from the CLI, it is better to look at other tools. For instance, the `cwebp` binary (part of the Google WebP project itself) could be installed. Or perhaps you could use `convert` of the Imagick project. 
 
-Next, a simple shell script could be used to build all WebP files:
+Next, a simple shell script could be used to build all WebP files. Note that (with the setting **Add image hash** disabled) the WebP file keeps the full source filename, so `foo.jpg` becomes `foo.jpg.webp`:
 ```bash
-find . -type f -name \*.jpg | while read IMAGE do; convert $IMAGE ${IMAGE/.jpg/.webp}; done
+find . -type f -name \*.jpg | while read IMAGE do; convert $IMAGE $IMAGE.webp; done
 ```
 
 Or another example (of @rostilos):
@@ -157,7 +157,7 @@ find . -type f \( -iname \*.jpg -o -iname \*.jpeg -o -iname \*.png \) -print0 |
 while IFS= read -r -d $'\0' file;
   do
     filename=$(basename -- "$file")
-    new_filename="${filename%.*}.webp"
+    new_filename="${filename}.webp"
     new_filepath="$(dirname "$file")/$new_filename"
     echo "Converting: $file -> $new_filepath"
     cwebp -q 80 -quiet "$file" -o "$new_filepath"
