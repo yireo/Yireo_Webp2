@@ -135,8 +135,8 @@ class ConvertWrapper
     public function getOptions(): array
     {
         return [
-            'quality' => 'auto',
-            'max-quality' => $this->config->getQualityLevel(),
+            'quality' => $this->config->getQualityLevel(),
+            'auto-limit' => $this->config->isAutoLimit(),
             'encoding' => $this->config->getEncoding(),
         ];
     }

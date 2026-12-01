@@ -14,8 +14,8 @@ class ConvertWrapperTest extends TestCase
         $convertWrapper = Bootstrap::getObjectManager()->create(ConvertWrapper::class);
 
         $this->assertSame([
-            'quality' => 'auto',
-            'max-quality' => 80,
+            'quality' => 80,
+            'auto-limit' => true,
             'encoding' => 'lossy',
         ], $convertWrapper->getOptions());
     }
@@ -29,9 +29,24 @@ class ConvertWrapperTest extends TestCase
         $convertWrapper = Bootstrap::getObjectManager()->create(ConvertWrapper::class);
 
         $this->assertSame([
-            'quality' => 'auto',
-            'max-quality' => 65,
+            'quality' => 65,
+            'auto-limit' => true,
             'encoding' => 'auto',
+        ], $convertWrapper->getOptions());
+    }
+
+    /**
+     * @magentoConfigFixture current_store yireo_webp2/settings/quality_level 65
+     * @magentoConfigFixture current_store yireo_webp2/settings/auto_limit 0
+     */
+    public function testIfAutoLimitCanBeDisabled()
+    {
+        $convertWrapper = Bootstrap::getObjectManager()->create(ConvertWrapper::class);
+
+        $this->assertSame([
+            'quality' => 65,
+            'auto-limit' => false,
+            'encoding' => 'lossy',
         ], $convertWrapper->getOptions());
     }
 

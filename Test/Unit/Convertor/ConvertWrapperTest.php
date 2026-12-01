@@ -57,14 +57,53 @@ class ConvertWrapperTest extends TestCase
     {
         $config = $this->createMock(Config::class);
         $config->method('getQualityLevel')->willReturn(75);
+        $config->method('isAutoLimit')->willReturn(true);
         $config->method('getEncoding')->willReturn('lossless');
 
         $convertWrapper = $this->getConvertWrapper($config);
         $this->assertSame([
-            'quality' => 'auto',
-            'max-quality' => 75,
+            'quality' => 75,
+            'auto-limit' => true,
             'encoding' => 'lossless',
         ], $convertWrapper->getOptions());
+    }
+
+    public function testGetOptionsWithoutAutoLimit()
+    {
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn(60);
+        $config->method('isAutoLimit')->willReturn(false);
+        $config->method('getEncoding')->willReturn('lossy');
+
+        $options = $this->getConvertWrapper($config)->getOptions();
+        $this->assertSame(60, $options['quality']);
+        $this->assertFalse($options['auto-limit']);
+        $this->assertArrayNotHasKey('max-quality', $options);
+    }
+
+    public function testConvertAppliesConfiguredQualityWithoutAutoLimit()
+    {
+        $source = $this->createJpegImage(100);
+        $lowQualityDestination = $this->tmpDir . '/low.webp';
+        $highQualityDestination = $this->tmpDir . '/high.webp';
+
+        $this->getConvertWrapper($this->getGdConfig(10, false))->convert($source, $lowQualityDestination);
+        $this->getConvertWrapper($this->getGdConfig(95, false))->convert($source, $highQualityDestination);
+
+        $this->assertSame('image/webp', mime_content_type($lowQualityDestination));
+        $this->assertSame('image/webp', mime_content_type($highQualityDestination));
+        $this->assertLessThan(filesize($highQualityDestination), filesize($lowQualityDestination));
+    }
+
+    private function getGdConfig(int $quality, bool $autoLimit): Config
+    {
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn($quality);
+        $config->method('isAutoLimit')->willReturn($autoLimit);
+        $config->method('getEncoding')->willReturn('lossy');
+        $config->method('getConvertors')->willReturn(['gd']);
+
+        return $config;
     }
 
     public function testGetOptionsThrowsExceptionOnInvalidEncoding()
@@ -198,16 +237,23 @@ class ConvertWrapperTest extends TestCase
         $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
     }
 
-    private function createJpegImage(): string
+    private function createJpegImage(int $quality = -1): string
     {
         if (!function_exists('imagewebp') || !function_exists('imagejpeg')) {
             $this->markTestSkipped('GD does not support JPEG and WebP');
         }
 
         $source = $this->tmpDir . '/source.jpg';
-        $gdImage = imagecreatetruecolor(20, 20);
+        $gdImage = imagecreatetruecolor(64, 64);
         imagefill($gdImage, 0, 0, (int)imagecolorallocate($gdImage, 0, 0, 255));
-        imagejpeg($gdImage, $source);
+        for ($x = 0; $x < 64; $x++) {
+            for ($y = 0; $y < 64; $y++) {
+                $color = imagecolorallocate($gdImage, ($x * 37 + $y * 11) % 256, ($x * $y) % 256, ($x ^ $y) * 4 % 256);
+                imagesetpixel($gdImage, $x, $y, (int)$color);
+            }
+        }
+
+        imagejpeg($gdImage, $source, $quality);
 
         return $source;
     }
