@@ -5,6 +5,7 @@
         "Magento_Backend",
         "Magento_Config",
         "Magento_Store",
+        "Magento_Swatches",
         "Yireo_NextGenImages"
     ],
     "phpcs_severity": "9",
