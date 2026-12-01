@@ -82,6 +82,14 @@ class Config implements ArgumentInterface
     }
 
     /**
+     * @return bool
+     */
+    public function isAutoLimit(): bool
+    {
+        return (bool)$this->getValue('yireo_webp2/settings/auto_limit');
+    }
+
+    /**
      * @return string[]
      * @throws InvalidConvertorException
      */

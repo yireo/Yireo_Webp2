@@ -22,7 +22,7 @@ class ConfigSectionTest extends AbstractBackendController
         $this->assertSame(200, $this->getResponse()->getHttpResponseCode());
         $body = (string)$this->getResponse()->getBody();
 
-        foreach (['enabled', 'quality_level', 'convertors', 'encoding'] as $field) {
+        foreach (['enabled', 'quality_level', 'auto_limit', 'convertors', 'encoding'] as $field) {
             $this->assertStringContainsString('id="yireo_webp2_settings_' . $field . '"', $body);
         }
 

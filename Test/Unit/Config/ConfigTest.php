@@ -164,6 +164,13 @@ class ConfigTest extends TestCase
         $this->assertSame(1, $this->getConfig('abc')->getQualityLevel());
     }
 
+    public function testIsAutoLimit()
+    {
+        $this->assertTrue($this->getConfig('1')->isAutoLimit());
+        $this->assertFalse($this->getConfig('0')->isAutoLimit());
+        $this->assertFalse($this->getConfig()->isAutoLimit());
+    }
+
     private function getConfig($value = null, ?NextGenImagesConfig $nextGenImagesConfig = null): Config
     {
         $scopeConfig = $this->createMock(ScopeConfigInterface::class);

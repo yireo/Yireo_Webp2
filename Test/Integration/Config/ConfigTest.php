@@ -13,6 +13,7 @@ class ConfigTest extends TestCase
         $config = Bootstrap::getObjectManager()->create(Config::class);
         $this->assertTrue($config->enabled());
         $this->assertSame(80, $config->getQualityLevel());
+        $this->assertTrue($config->isAutoLimit());
         $this->assertSame(['cwebp', 'gd', 'imagick'], $config->getConvertors());
         $this->assertSame('lossy', $config->getEncoding());
     }
@@ -20,6 +21,7 @@ class ConfigTest extends TestCase
     /**
      * @magentoConfigFixture current_store yireo_webp2/settings/enabled 0
      * @magentoConfigFixture current_store yireo_webp2/settings/quality_level 55
+     * @magentoConfigFixture current_store yireo_webp2/settings/auto_limit 0
      * @magentoConfigFixture current_store yireo_webp2/settings/convertors gd,imagick
      * @magentoConfigFixture current_store yireo_webp2/settings/encoding lossless
      */
@@ -28,6 +30,7 @@ class ConfigTest extends TestCase
         $config = Bootstrap::getObjectManager()->create(Config::class);
         $this->assertFalse($config->enabled());
         $this->assertSame(55, $config->getQualityLevel());
+        $this->assertFalse($config->isAutoLimit());
         $this->assertSame(['gd', 'imagick'], $config->getConvertors());
         $this->assertSame('lossless', $config->getEncoding());
     }

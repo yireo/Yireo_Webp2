@@ -14,6 +14,7 @@
             <settings>
                 <enabled>1</enabled>
                 <quality_level>80</quality_level>
+                <auto_limit>1</auto_limit>
                 <convertors>cwebp,gd,imagick</convertors>
                 <encoding>lossy</encoding>
                 <test_pages>0</test_pages>

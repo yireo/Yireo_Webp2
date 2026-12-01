@@ -20,8 +20,16 @@
                 </field>
                 <field id="quality_level" translate="label" type="text" sortOrder="1" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Quality level</label>
-                    <comment><![CDATA[Between 1 and 100]]></comment>
+                    <comment><![CDATA[Between 1 and 100. With auto-limit enabled, this is the maximum quality for JPEG images.]]></comment>
                     <validate>validate-digits validate-digits-range digits-range-1-100</validate>
+                    <depends>
+                        <field id="*/*/enabled">1</field>
+                    </depends>
+                </field>
+                <field id="auto_limit" translate="label" type="select" sortOrder="2" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Auto-limit quality for JPEG images</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[When enabled, the WebP quality never exceeds the detected quality of the source JPEG, which gives smaller files. Detection requires Imagick, ImageMagick or GraphicsMagick. When disabled, the quality level is applied as-is.]]></comment>
                     <depends>
                         <field id="*/*/enabled">1</field>
                     </depends>
