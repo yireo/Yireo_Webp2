@@ -116,6 +116,9 @@ Ask your system administrator to install this library. Or ask the system adminis
 #### Can I use this with Amasty Shopby?
 Yes, you can. Make sure to install the addition https://github.com/yireo/Yireo_Webp2ForAmastyShopby as well.
 
+#### Does this work with image optimization parameters (Nginx `image_filter`)?
+Yes. When Magento is configured to use image optimization parameters (**Stores > Configuration > General > Web > Url options > Catalog media URL format**), image URLs contain query parameters like `?width=320&height=320`. These query parameters are kept in the URLs of the generated WebP images (requires `yireo/magento2-next-gen-images` with query string support). Make sure that your webserver or CDN also resizes WebP images: For instance, with Nginx, the `location` block that applies `image_filter` should also match `.webp` (and Nginx 1.11.6 or later is required for WebP support in `image_filter`).
+
 #### How can I convert WebP images manually from the CLI?
 Even though this extension (or actually its parent extension `Yireo_NextGenImages`) support a CLI (`bin/magento next-gen-images:convert`), using this extension for 1000s of images will definitely not be performant. If you want to convert all images at once from the CLI, it is better to look at other tools. For instance, the `cwebp` binary (part of the Google WebP project itself) could be installed. Or perhaps you could use `convert` of the Imagick project. 
 

@@ -4,6 +4,7 @@
     "sequence": [
         "Hyva_Theme",
         "Magento_Backend",
+        "Magento_Checkout",
         "Magento_Config",
         "Magento_Store",
         "Magento_Swatches",

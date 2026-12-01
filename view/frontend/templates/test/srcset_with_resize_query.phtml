@@ -1,0 +1,13 @@
+<?php declare(strict_types=1);
+
+/** @version 0.14.5 */
+
+/** @var $block \Magento\Framework\View\Element\Template */
+/** @var $escaper \Magento\Framework\Escaper */
+/** @var $imageProvider \Yireo\Webp2\Test\Utils\ImageProvider */
+$imageProvider = $block->getImageProvider();
+$imageUrl = $block->getViewFileUrl('Yireo_Webp2/' . $imageProvider->getImage());
+$srcUrl = $imageUrl . '?width=100&height=100&image-type=small_image';
+$srcSet = $srcUrl . ' 1x, ' . $imageUrl . '?width=200&height=200&image-type=small_image 2x';
+?>
+<div><img src="<?= $escaper->escapeHtmlAttr($srcUrl) ?>" srcset="<?= $escaper->escapeHtmlAttr($srcSet) ?>" width="100" height="100"/></div>
