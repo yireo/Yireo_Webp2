@@ -82,9 +82,12 @@ settings if you want to try to optimize things. Sometimes, GD is faster than `cw
 breaks things. It depends, so you need to pick upon the responsibility to try this in your specific
 environment.
 
-Also note that this extension allows for setting an *encoding*. The default is `auto` which creates both a lossy and a lossless WebP and then picks the smallest one. Things could be twice as fast by setting this to `lossy`.
+Also note that this extension allows for setting an *encoding*. The default is `lossy`. The option `auto` creates both a lossy and a lossless WebP and then picks the smallest one, which takes about twice as long.
 
 If you don't like the generation of images at all, you could also use other CLI tools instead.
+
+#### The WebP image is larger than the original JPEG
+WebP is not always smaller. Common causes are the `lossless` (or `auto`) encoding on photos, a JPEG that was saved with a lower quality than the configured **Quality level** while **Auto-limit quality** can't detect the JPEG quality (it requires Imagick, ImageMagick or GraphicsMagick), or a fallback to the GD convertor. With the setting **Skip WebP images larger than the original** (enabled by default), a WebP image that is not smaller than its original is not used and the original image is served instead. The WebP file is kept on disk, so it is not converted again on every request. To retry the conversion with other settings, remove the WebP file.
 
 #### Class 'WebPConvert\WebPConvert' not found
 We only support the installation of our Magento 2 extensions, if they are installed via `composer`. Please note that - as we see it - `composer` is the only way for managing Magento depedencies. If you want to install the extension manually in `app/code`, please study the contents of `cmoposer.json` to install all dependencies of this module manually as well.
