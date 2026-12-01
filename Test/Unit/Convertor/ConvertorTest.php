@@ -5,6 +5,7 @@ namespace Yireo\Webp2\Test\Unit\Convertor;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Exception\FileSystemException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
+use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Phrase;
 use Magento\Framework\View\Asset\File\NotFoundException;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -14,6 +15,7 @@ use WebPConvert\Convert\Exceptions\ConversionFailedException;
 use Yireo\NextGenImages\Exception\ConvertorException;
 use Yireo\NextGenImages\Image\TargetImageFactory;
 use Yireo\NextGenImages\Util\File;
+use Yireo\NextGenImages\Util\UrlConvertor;
 use Yireo\NextGenImages\Image\Image;
 use Yireo\NextGenImages\Image\ImageFactory;
 use Yireo\Webp2\Config\Config;
@@ -292,6 +294,54 @@ class ConvertorTest extends TestCase
             '/tmp/pub/test/foobar.webp',
             '/tmp/pub/test/foobar-2x.webp',
         ], $convertedPaths);
+    }
+
+    public function testItWillPreserveImageResizeQueryParameters()
+    {
+        $urlConvertor = $this->createMock(UrlConvertor::class);
+        $urlConvertor->method('getFilenameFromUrl')->willReturnCallback(fn (string $url) => '/tmp/pub' . $url);
+        $objectManager = $this->createMock(ObjectManagerInterface::class);
+        $objectManager->method('create')->willReturnCallback(
+            fn (string $class, array $arguments) => new Image(...$arguments)
+        );
+        $imageFactory = new ImageFactory($objectManager, $urlConvertor);
+
+        $convertedPaths = [];
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->method('convert')->willReturnCallback(
+            function (string $source, string $target) use (&$convertedPaths) {
+                $convertedPaths[] = $source . ' > ' . $target;
+            }
+        );
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            $imageFactory
+        );
+
+        $image = $imageFactory->createFromUrl([
+            '1x' => '/media/catalog/product/a.jpg?width=320&height=320&store=default&image-type=small_image',
+            '2x' => '/media/catalog/product/a.jpg?width=640&height=640&store=default&image-type=small_image',
+        ]);
+        $webpImage = $convertor->convertImage($image);
+
+        $this->assertSame('/tmp/pub/media/catalog/product/a.webp', $webpImage->getPath());
+        $this->assertSame(
+            '/media/catalog/product/a.webp?width=320&height=320&store=default&image-type=small_image',
+            $webpImage->getUrl()
+        );
+        $this->assertSame(
+            '/media/catalog/product/a.webp?width=320&height=320&store=default&image-type=small_image 1x, '
+            . '/media/catalog/product/a.webp?width=640&height=640&store=default&image-type=small_image 2x',
+            $webpImage->getSrcSet()
+        );
+        $this->assertSame(
+            array_fill(0, 3, '/tmp/pub/media/catalog/product/a.jpg > /tmp/pub/media/catalog/product/a.webp'),
+            $convertedPaths
+        );
     }
 
     public function testItWillNotConvertSrcSetImageWithUnsupportedMimetype()
@@ -602,7 +652,9 @@ class ConvertorTest extends TestCase
                 return (string)preg_replace('/\.(jpg|jpeg|png)$/', '.' . $suffix, $value);
             };
 
-            return new Image($replace($image->getPath()), $replace($image->getUrl()));
+            $url = (string)preg_replace('/\?.*$/', '', $image->getUrl());
+
+            return new Image($replace($image->getPath()), $replace($url), null, $image->getQuery());
         });
 
         return $targetImageFactory;

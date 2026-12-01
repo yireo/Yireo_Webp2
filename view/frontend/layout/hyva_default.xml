@@ -4,6 +4,7 @@
     <body>
         <referenceContainer name="content">
             <block name="yireo_webp2.add-webp-class-to-body" template="Yireo_Webp2::hyva/add-webp-class-to-body.phtml"/>
+            <block name="yireo_webp2.minicart-webp-images" template="Yireo_Webp2::hyva/minicart-webp-images.phtml"/>
         </referenceContainer>
     </body>
 </page>

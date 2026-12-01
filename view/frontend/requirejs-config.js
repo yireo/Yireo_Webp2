@@ -6,6 +6,9 @@ var config = {
             },
             'mage/gallery/gallery': {
                 'Yireo_Webp2/js/gallery-mixin': true
+            },
+            'Magento_Checkout/js/view/minicart': {
+                'Yireo_Webp2/js/minicart-mixin': true
             }
         }
     },

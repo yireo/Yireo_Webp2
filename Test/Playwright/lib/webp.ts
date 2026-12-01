@@ -164,6 +164,31 @@ export async function expectWebpPicture(page: Page, imageName: string) {
 }
 
 /**
+ * Add the test product to the cart via the product page and wait until the cart section has been reloaded
+ */
+export async function addProductToCart(page: Page) {
+    await gotoProduct(page);
+    const addToCartButton = page.locator('#product-addtocart-button');
+    await expect(addToCartButton).toBeEnabled();
+
+    const cartAdd = page.waitForResponse(response => response.url().includes('/checkout/cart/add'));
+    const sectionReload = page.waitForResponse(response => response.url().includes('/customer/section/load'));
+    await addToCartButton.click();
+    await cartAdd;
+    await sectionReload;
+}
+
+/**
+ * Return the product images of all items in the "cart" customer data section, as returned by the server
+ */
+export async function getCartSectionImages(page: Page): Promise<Record<string, string>[]> {
+    const response = await page.request.get('/customer/section/load/?sections=cart&force_new_section_timestamp=true');
+    expect(response.status()).toBe(200);
+    const data = await response.json();
+    return (data.cart?.items ?? []).map((item: any) => item.product_image);
+}
+
+/**
  * Make the canvas-based WebP detection fail, like in a browser without WebP support
  */
 export async function disableWebpSupport(page: Page) {
