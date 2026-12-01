@@ -3,6 +3,7 @@
     "composer_name": "yireo/magento2-webp2",
     "sequence": [
         "Magento_Backend",
+        "Magento_Checkout",
         "Magento_Config",
         "Magento_Store",
         "Magento_Swatches",
