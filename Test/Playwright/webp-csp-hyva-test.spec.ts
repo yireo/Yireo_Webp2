@@ -10,14 +10,19 @@ import {
 } from '@yireo-webp2/webp';
 
 /**
- * Issue #178: The inline scripts of the Hyva templates must be allowed by a strict Content Security Policy
+ * Issue #178: The inline scripts of the Hyva templates must be allowed by a strict Content Security Policy. They are
+ * whitelisted by hash (etc/csp_whitelist.xml) instead of a nonce, so that pages served from the Full Page Cache keep
+ * working.
  */
 
 const SCRIPTS = {
     bodyClass: 'function hasWebP()',
     minicart: 'item.product_image.src = item.product_image.src_webp',
+    productList: 'yireoWebp2BindProductListImages',
     gallery: 'yireoWebp2ReplaceImage',
 };
+
+const DEFAULT_SCRIPTS = [SCRIPTS.bodyClass, SCRIPTS.minicart, SCRIPTS.productList];
 
 test.describe('WebP inline scripts with a strict CSP (Hyva)', function () {
     test.beforeEach(async function ({page}) {
@@ -28,13 +33,13 @@ test.describe('WebP inline scripts with a strict CSP (Hyva)', function () {
     });
 
     for (const [url, scripts] of [
-        ['/', [SCRIPTS.bodyClass, SCRIPTS.minicart]],
-        [PRODUCT_URL, [SCRIPTS.bodyClass, SCRIPTS.minicart, SCRIPTS.gallery]],
-        ['/checkout/cart/', [SCRIPTS.bodyClass, SCRIPTS.minicart]],
+        ['/', DEFAULT_SCRIPTS],
+        [PRODUCT_URL, [...DEFAULT_SCRIPTS, SCRIPTS.gallery]],
+        ['/checkout/cart/', DEFAULT_SCRIPTS],
     ] as [string, string[]][]) {
-        test(`allows the inline scripts on ${url} via a nonce`, async function ({page, pageErrors}) {
+        test(`allows the inline scripts on ${url} via a hash`, async function ({page, pageErrors}) {
             const response = await page.goto(url);
-            await expectScriptsAllowedByNonce(page, response, scripts);
+            await expectScriptsAllowedByHash(page, response, scripts);
             await expectBodyClass(page, 'webp');
             expect(pageErrors).toEqual([]);
         });
@@ -54,37 +59,37 @@ test.describe('WebP inline scripts in the checkout (Hyva)', function () {
         expect(response?.status(), 'Status of checkout page').toBe(200);
         test.skip(!new URL(page.url()).pathname.startsWith('/checkout'), 'Checkout redirects elsewhere: ' + page.url());
 
-        const policy = (await response!.allHeaders())['content-security-policy'] ?? '';
-        expect(policy, 'Magento enforces a strict CSP on the checkout').toMatch(/script-src [^;]*'nonce-/);
-        expect(getDirective(policy, 'script-src')).not.toContain("'unsafe-inline'");
+        const headers = await response!.allHeaders();
+        expect(headers['content-security-policy'], 'Magento enforces the CSP on the checkout').toBeDefined();
 
-        await expectScriptsAllowedByNonce(page, response, [SCRIPTS.bodyClass]);
+        await expectScriptsAllowedByHash(page, response, [SCRIPTS.bodyClass]);
         await expectBodyClass(page, 'webp');
         expect(violations).toEqual([]);
         expect(pageErrors).toEqual([]);
     });
 });
 
-async function expectScriptsAllowedByNonce(page: Page, response: Response | null, scripts: string[]) {
+async function expectScriptsAllowedByHash(page: Page, response: Response | null, scripts: string[]) {
     expect(response, 'Response of ' + page.url()).not.toBeNull();
     const headers = await response!.allHeaders();
     const policy = headers['content-security-policy'] ?? headers['content-security-policy-report-only'] ?? '';
     const scriptSrc = getDirective(policy, 'script-src');
     expect(scriptSrc, 'script-src of ' + page.url()).not.toContain("'unsafe-inline'");
 
-    const allowedNonces = [...scriptSrc.matchAll(/'nonce-([^']+)'/g)].map(match => match[1]);
-    expect(allowedNonces.length, 'Nonces in script-src of ' + page.url()).toBeGreaterThan(0);
-
     for (const script of scripts) {
-        const nonces = await page.locator('script').evaluateAll(
-            (elements: HTMLScriptElement[], marker: string) => elements
+        const hashes = await page.locator('script').evaluateAll(
+            (elements: HTMLScriptElement[], marker: string) => Promise.all(elements
                 .filter(element => (element.textContent ?? '').includes(marker))
-                .map(element => element.nonce),
+                .map(async element => {
+                    const content = new TextEncoder().encode(element.textContent ?? '');
+                    const digest = await crypto.subtle.digest('SHA-256', content);
+                    return btoa(String.fromCharCode(...new Uint8Array(digest)));
+                })),
             script
         );
 
-        expect(nonces, `Inline scripts containing "${script}"`).toHaveLength(1);
-        expect(allowedNonces, `Nonce of the inline script containing "${script}"`).toContain(nonces[0]);
+        expect(hashes, `Inline scripts containing "${script}"`).toHaveLength(1);
+        expect(scriptSrc, `Hash of the inline script containing "${script}"`).toContain(`'sha256-${hashes[0]}'`);
     }
 }
 

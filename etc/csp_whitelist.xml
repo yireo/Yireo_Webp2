@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<csp_whitelist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Csp:etc/csp_whitelist.xsd">
+    <policies>
+        <policy id="script-src">
+            <values>
+                <value id="yireo-webp2-add-webp-class-to-body" type="hash" algorithm="sha256">ufDvN+kVlYaG4Fy5bLgxf/2upBJKNzMzq67/Ux0aIjs=</value>
+                <value id="yireo-webp2-gallery-additions" type="hash" algorithm="sha256">Qxn9dnzL8/QNJU3kISMHSOUBZ+r3MeCZrE5UhVECTSo=</value>
+                <value id="yireo-webp2-minicart-webp-images" type="hash" algorithm="sha256">9LM7D5vy/3ykd6yfgk4KtG80x52lvFl5jAe2HQ9ZT7c=</value>
+                <value id="yireo-webp2-product-list-image-webp" type="hash" algorithm="sha256">nV2cfKDbq+Bm9c4yg0Ojo7e9VQhYvbhHaPQQKijlvv0=</value>
+            </values>
+        </policy>
+    </policies>
+</csp_whitelist>

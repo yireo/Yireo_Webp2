@@ -21,13 +21,20 @@ class InlineScriptTest extends TestCase
      * @magentoConfigFixture current_store csp/policies/storefront/scripts/inline 0
      */
     #[DataProvider('getTemplates')]
-    public function testIfInlineScriptGetsNonceWithStrictPolicy(string $template, string $expectedScript)
+    public function testIfInlineScriptIsWhitelistedByHashWithStrictPolicy(string $template, string $expectedScript)
     {
+        $staticCspHeader = $this->renderCspHeader();
+
         $html = $this->renderTemplate($template);
         $this->assertStringContainsString($expectedScript, $html);
-        $this->assertSame(1, preg_match('/<script nonce="([^"]+)"/', $html, $match));
-        $nonce = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5);
-        $this->assertStringContainsString("'nonce-" . $nonce . "'", $this->renderCspHeader());
+        $this->assertSame(1, preg_match('#<script>(.*?)</script>#s', $html, $match), 'No plain script tag found');
+
+        $hash = base64_encode(hash('sha256', $match[1], true));
+        $this->assertStringContainsString(
+            "'sha256-" . $hash . "'",
+            $staticCspHeader,
+            'Hash of ' . $template . ' is missing in etc/csp_whitelist.xml'
+        );
     }
 
     /**
@@ -48,7 +55,8 @@ class InlineScriptTest extends TestCase
         return [
             ['Yireo_Webp2::hyva/add-webp-class-to-body.phtml', 'function hasWebP()'],
             ['Yireo_Webp2::hyva/gallery-additions.phtml', 'yireoWebp2ReplaceImage'],
-            ['Yireo_Webp2::hyva/minicart-webp-images.phtml', "addEventListener('private-content-loaded'"],
+            ['Yireo_Webp2::hyva/minicart-webp-images.phtml', 'item.product_image.src = item.product_image.src_webp'],
+            ['Yireo_Webp2::hyva/product-list-image-webp.phtml', 'yireoWebp2BindProductListImages'],
         ];
     }
 
