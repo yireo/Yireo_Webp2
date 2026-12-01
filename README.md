@@ -107,6 +107,9 @@ It could be that your transactional email templates are including XML layout han
 
 If you encounter such an email, find out which XML layout handle is the cause of this (`{handle layout="foobar"}`). Next, create a new XML layout file with that name (`foobar.xml`) and call the `webp_skip` handle from it (`<update handle="webp_skip" />`). So this instructs the WebP extension to skip loading itself.
 
+#### How do I prevent a specific `<img>` from being converted into a `<picture>` element?
+Add the attribute `data-nextgenimages-skip` to the image (`<img src="..." data-nextgenimages-skip>`). This requires a version of Yireo NextGenImages that supports this attribute (newer than 0.5.18). Image HTML inside a `<script>` (like `var html = '<img src="...">';`) or a `<textarea>` is never converted (#133). To skip an entire page, use the `webp_skip` handle as described above.
+
 #### error while loading shared libraries: libjpeg.so.8: cannot open shared object file: No such file or directory
 Ask your system administrator to install this library. Or ask the system administrator to install WebP support in PHP by upgrading PHP itself to the right version and to include the right PHP modules (like imagemagick). Or skip converting WebP images by disabling the setting in our extension and then convert all WebP images by hand.
 
