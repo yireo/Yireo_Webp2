@@ -53,6 +53,15 @@ Please note that both tasks should be simple for developers and system administr
 #### Does this module support GraphQL?
 Yes, but only via the additional [Yireo Webp2GraphQl](https://github.com/yireo/Yireo_Webp2GraphQl) module
 
+#### Why are images with a dynamic Alpine.js `:src` binding not converted?
+The `<img>` tags are replaced with `<picture>` tags in PHP, while the page is being rendered. Literal image paths in the attributes `src`, `data-src`, `:src` and `:data-src` are converted. But a binding like `:src="category.thumbnail_image"` is a JavaScript expression that only resolves to a URL in the browser (for instance after an AJAX call), so there is no image URL to convert yet.
+
+In that case, add the WebP URL to the data that is passed to your JavaScript component:
+
+- If the data comes from GraphQL, use the [Yireo Webp2GraphQl](https://github.com/yireo/Yireo_Webp2GraphQl) module to add WebP URLs to the GraphQL output.
+- If the data comes from your own PHP code, add the WebP URL there.
+- In your Alpine.js component, pick the WebP URL when the `webp` class is set on the `<body>` (added by `view/frontend/templates/hyva/add-webp-class-to-body.phtml`) and the original URL otherwise. See `view/frontend/templates/hyva/gallery-additions.phtml` for an example of swapping in WebP URLs (`*_webp` properties) in JavaScript.
+
 #### How do I know WebP is used?
 Make sure to test things with the obvious caches disabled (Full Page Cache, Block HTML Cache). Once this extension is working, catalog images (like on a category page) should be replaced with: Their `<img>` tag should be replaced with a `<picture>` tag that lists both the old image and the new WebP image. If the conversion from the old image to WebP goes well.
 
