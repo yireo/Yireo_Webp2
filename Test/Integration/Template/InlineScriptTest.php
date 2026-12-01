@@ -2,6 +2,8 @@
 
 namespace Yireo\Webp2\Test\Integration\Template;
 
+use Magento\Csp\Api\CspRendererInterface;
+use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\LayoutInterface;
 use Magento\TestFramework\Helper\Bootstrap;
@@ -23,7 +25,9 @@ class InlineScriptTest extends TestCase
     {
         $html = $this->renderTemplate($template);
         $this->assertStringContainsString($expectedScript, $html);
-        $this->assertMatchesRegularExpression('/<script nonce="[^"]+"/', $html);
+        $this->assertSame(1, preg_match('/<script nonce="([^"]+)"/', $html, $match));
+        $nonce = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5);
+        $this->assertStringContainsString("'nonce-" . $nonce . "'", $this->renderCspHeader());
     }
 
     /**
@@ -54,5 +58,18 @@ class InlineScriptTest extends TestCase
         $block = $layout->createBlock(Template::class, 'foobar.' . uniqid());
         $block->setTemplate($template);
         return (string)$block->toHtml();
+    }
+
+    private function renderCspHeader(): string
+    {
+        $objectManager = Bootstrap::getObjectManager();
+        $response = $objectManager->create(HttpResponse::class);
+        $objectManager->get(CspRendererInterface::class)->render($response);
+
+        $header = $response->getHeader('Content-Security-Policy-Report-Only')
+            ?: $response->getHeader('Content-Security-Policy');
+        $this->assertNotFalse($header, 'No CSP header rendered');
+
+        return $header->getFieldValue();
     }
 }
