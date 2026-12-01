@@ -152,6 +152,60 @@ class ConvertWrapperTest extends TestCase
         $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
     }
 
+    public function testConvertKeepsOriginalModificationTimeOfRestoredWebpImage()
+    {
+        $source = $this->tmpDir . '/source.jpg';
+        $destination = $this->tmpDir . '/source.webp';
+        file_put_contents($source, 'not an image');
+        file_put_contents($destination, 'existing webp');
+        $modificationTime = time() - 3600;
+        touch($source, $modificationTime);
+        touch($destination, $modificationTime);
+
+        $this->getConvertWrapper($this->getFailingConfig())->convert($source, $destination);
+
+        clearstatcache();
+        $this->assertSame('existing webp', file_get_contents($destination));
+        $this->assertSame($modificationTime, filemtime($destination));
+        $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+    }
+
+    public function testConvertDoesNotRestoreOutdatedWebpImageWhenAllConvertorsFail()
+    {
+        $source = $this->tmpDir . '/source.jpg';
+        $destination = $this->tmpDir . '/source.webp';
+        file_put_contents($source, 'not an image');
+        file_put_contents($destination, 'outdated webp');
+        touch($destination, time() - 3600);
+        touch($source, time() - 60);
+
+        $this->getConvertWrapper($this->getFailingConfig())->convert($source, $destination);
+
+        $this->assertFileDoesNotExist($destination);
+        $this->assertSame(['source.jpg'], array_map('basename', glob($this->tmpDir . '/*')));
+        $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+    }
+
+    public function testConvertRemovesOutdatedWebpImageWhenConvertorFailsBeforeRemovingIt()
+    {
+        $source = $this->tmpDir . '/source.jpg';
+        $destination = $this->tmpDir . '/source.webp';
+        file_put_contents($source, 'not an image');
+        file_put_contents($destination, 'outdated webp');
+        touch($destination, time() - 3600);
+        touch($source, time() - 60);
+
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn(80);
+        $config->method('getEncoding')->willReturn('lossy');
+        $config->method('getConvertors')->willReturn(['foobar']);
+
+        $this->getConvertWrapper($config)->convert($source, $destination);
+
+        $this->assertFileDoesNotExist($destination);
+        $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+    }
+
     public function testConvertDoesNotFailWhenBackupFolderIsNotWritable()
     {
         $source = $this->tmpDir . '/source.jpg';
@@ -235,6 +289,16 @@ class ConvertWrapperTest extends TestCase
 
         $this->assertSame('image/webp', mime_content_type($destination));
         $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+    }
+
+    private function getFailingConfig(): Config
+    {
+        $config = $this->createMock(Config::class);
+        $config->method('getQualityLevel')->willReturn(80);
+        $config->method('getEncoding')->willReturn('lossy');
+        $config->method('getConvertors')->willReturn(['gd', 'wpc']);
+
+        return $config;
     }
 
     private function createJpegImage(int $quality = -1): string

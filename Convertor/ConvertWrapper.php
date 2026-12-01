@@ -68,6 +68,7 @@ class ConvertWrapper
     public function convert(string $sourceImageFilename, string $destinationImageFilename): void
     {
         // WebPConvert removes the destination when a conversion fails, so keep a backup of an existing WebP image
+        $originalModificationTime = $this->getModificationTime($destinationImageFilename);
         $backupFilename = $this->backup($destinationImageFilename);
         $converted = false;
 
@@ -88,7 +89,26 @@ class ConvertWrapper
             break;
         }
 
-        $this->restore($backupFilename, $destinationImageFilename, $converted);
+        $this->restore(
+            $backupFilename,
+            $originalModificationTime,
+            $sourceImageFilename,
+            $destinationImageFilename,
+            $converted
+        );
+    }
+
+    private function getModificationTime(string $filename): int
+    {
+        try {
+            if (!$this->fileDriver->isFile($filename)) {
+                return 0;
+            }
+
+            return (int)($this->fileDriver->stat($filename)['mtime'] ?? 0);
+        } catch (FileSystemException $exception) {
+            return 0;
+        }
     }
 
     private function backup(string $filename): ?string
@@ -110,19 +130,43 @@ class ConvertWrapper
         return $backupFilename;
     }
 
-    private function restore(?string $backupFilename, string $filename, bool $converted): void
-    {
+    private function restore(
+        ?string $backupFilename,
+        int $originalModificationTime,
+        string $sourceFilename,
+        string $filename,
+        bool $converted
+    ): void {
         if ($backupFilename === null) {
             return;
         }
 
         try {
-            if ($converted || $this->fileDriver->isFile($filename)) {
+            if ($converted) {
+                $this->fileDriver->deleteFile($backupFilename);
+                return;
+            }
+
+            // Keeping an outdated WebP image would hide the newer source image, so fall back to the source instead
+            if ($originalModificationTime > 0
+                && $this->getModificationTime($sourceFilename) > $originalModificationTime) {
+                $this->fileDriver->deleteFile($backupFilename);
+                if ($this->fileDriver->isFile($filename)) {
+                    $this->fileDriver->deleteFile($filename);
+                }
+
+                return;
+            }
+
+            if ($this->fileDriver->isFile($filename)) {
                 $this->fileDriver->deleteFile($backupFilename);
                 return;
             }
 
             $this->fileDriver->rename($backupFilename, $filename);
+            if ($originalModificationTime > 0) {
+                $this->fileDriver->touch($filename, $originalModificationTime);
+            }
         } catch (FileSystemException $exception) {
             $this->logger->warning('Unable to restore WebP image: ' . $exception->getMessage());
         }
