@@ -23,11 +23,11 @@ class SrcSetWithResizeQueryTest extends Common
 
         $source = html_entity_decode($match[0]);
         $this->assertMatchesRegularExpression(
-            '/\.webp\?width=100&height=100&image-type=small_image 1x/',
+            '/\.jpg\.webp\?width=100&height=100&image-type=small_image 1x/',
             $source
         );
         $this->assertMatchesRegularExpression(
-            '/\.webp\?width=200&height=200&image-type=small_image 2x/',
+            '/\.jpg\.webp\?width=200&height=200&image-type=small_image 2x/',
             $source
         );
         $this->assertDoesNotMatchRegularExpression('/\.jpg(?!\.webp)/', $source);
