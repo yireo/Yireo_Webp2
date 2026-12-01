@@ -1,0 +1,87 @@
+<?php declare(strict_types=1);
+
+/** @version 0.14.5 */
+/** @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer */
+
+$script = <<<'SCRIPT'
+    (function () {
+        var elem = document.createElement('canvas');
+        var supportsWebp = !!(elem.getContext && elem.getContext('2d'))
+            && elem.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+
+        if (!supportsWebp) {
+            return;
+        }
+
+        var attributePattern = /^(?:@|x-on:)update-gallery-(\d+)(?:\.|$)/;
+        var imagesByProductId = {};
+
+        var getImageUrl = function (detail) {
+            if (typeof detail === 'string') {
+                return detail;
+            }
+
+            if (detail && typeof detail === 'object') {
+                return detail.medium_webp || detail.medium || '';
+            }
+
+            return '';
+        };
+
+        var updateWebpSources = function (productId, detail) {
+            var imageUrl = getImageUrl(detail);
+            if (!imageUrl) {
+                return;
+            }
+
+            imagesByProductId[productId].forEach(function (image) {
+                var picture = image.closest('picture');
+                var webpSource = picture ? picture.querySelector('source[type="image/webp"]') : null;
+                if (webpSource) {
+                    webpSource.srcset = imageUrl;
+                }
+            });
+        };
+
+        var getProductId = function (image) {
+            for (var i = 0; i < image.attributes.length; i++) {
+                var match = image.attributes[i].name.match(attributePattern);
+                if (match) {
+                    return match[1];
+                }
+            }
+
+            return null;
+        };
+
+        window.yireoWebp2BindProductListImages = function (root) {
+            (root || document).querySelectorAll('picture img').forEach(function (image) {
+                var productId = getProductId(image);
+                if (!productId) {
+                    return;
+                }
+
+                if (!imagesByProductId[productId]) {
+                    imagesByProductId[productId] = [];
+                    window.addEventListener('update-gallery-' + productId, function (event) {
+                        updateWebpSources(productId, event.detail);
+                    });
+                }
+
+                if (imagesByProductId[productId].indexOf(image) === -1) {
+                    imagesByProductId[productId].push(image);
+                }
+            });
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () {
+                window.yireoWebp2BindProductListImages();
+            });
+        } else {
+            window.yireoWebp2BindProductListImages();
+        }
+    })();
+SCRIPT;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
