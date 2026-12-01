@@ -63,7 +63,7 @@ class OutdatedWebpImageTest extends TestCase
         $this->assertSame('image/webp', mime_content_type($webpPath));
         touch($webpPath, time() - 3600);
 
-        file_put_contents($imagePath, 'a replaced source image that can not be converted');
+        file_put_contents($imagePath, "\xFF\xD8\xFF\xE0" . 'a replaced source image that can not be converted');
         touch($imagePath, time() - 60);
         clearstatcache();
 
