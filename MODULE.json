@@ -2,9 +2,11 @@
     "module_name": "Yireo_Webp2",
     "composer_name": "yireo/magento2-webp2",
     "sequence": [
+        "Hyva_Theme",
         "Magento_Backend",
         "Magento_Config",
         "Magento_Store",
+        "Magento_Swatches",
         "Yireo_NextGenImages"
     ],
     "phpcs_severity": "9",
