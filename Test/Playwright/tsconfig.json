@@ -1,0 +1,3 @@
+{
+    "extends": "../../../../loki/magento2-functional-tests/Test/Playwright/tsconfig.json"
+}
