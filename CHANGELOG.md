@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 02 December 2026
+### Added
+- Serve the original image by default when WebP is no smaller. Keep the converted file to avoid repeating the conversion; this size check can be disabled.
+- Add an automatic quality limit for JPEG conversion, enabled by default, using webp-convert’s current quality options.
+
+### Changed
+- Require Magento 2.4 and the Hyvä Theme module ^1.5, including on Luma installations. Declare the Magento Checkout, Remote Storage and Swatches dependencies explicitly.
+- Require NextGenImages ^0.6.0 and webp-convert ^2.6. With hashing disabled, WebP filenames keep the source extension (for example, `photo.jpg.webp`); PageBuilder backgrounds use `image-set()` with the original image as fallback.
+- Check browser WebP support once instead of repeating the check for every swatch renderer.
+
+### Fixed
+- Show WebP thumbnails in the Luma and Hyvä minicarts when the browser supports them.
+- Show the selected swatch image in Luma and Hyvä product listings, including when AJAX swatch loading is disabled; restore the original sources on deselection.
+- Use the supplied WebP URLs in Hyvä product galleries, including Hyvä 1.5, and handle PNG images and missing WebP sources.
+- Keep Hyvä image scripts working on cached pages under a strict Content Security Policy and when Magento HTML minification is enabled.
+- Convert temporary copies of remote-storage images while preserving the original folder’s access restrictions.
+- Skip files whose contents are neither JPEG nor PNG, even if the filename suggests otherwise.
+- Fall back to the updated original image when reconversion fails instead of serving an outdated WebP, including when the backup fails.
+
 ## [0.14.5] - 24 November 2026
 ### Security
 - Drop `srcset` descriptors that are not a width or pixel density, which allowed XSS via a decoded descriptor
