@@ -137,20 +137,15 @@ class ConvertWrapper
         string $filename,
         bool $converted
     ): void {
-        if ($backupFilename === null) {
-            return;
-        }
-
         try {
-            if ($converted) {
-                $this->fileDriver->deleteFile($backupFilename);
-                return;
-            }
-
             // Keeping an outdated WebP image would hide the newer source image, so fall back to the source instead
-            if ($originalModificationTime > 0
+            if (!$converted && $originalModificationTime > 0
                 && $this->getModificationTime($sourceFilename) > $originalModificationTime) {
-                $this->fileDriver->deleteFile($backupFilename);
+                if ($backupFilename !== null) {
+                    $this->fileDriver->deleteFile($backupFilename);
+                } elseif ($this->getModificationTime($filename) !== $originalModificationTime) {
+                    return;
+                }
                 if ($this->fileDriver->isFile($filename)) {
                     $this->fileDriver->deleteFile($filename);
                 }
@@ -158,7 +153,11 @@ class ConvertWrapper
                 return;
             }
 
-            if ($this->fileDriver->isFile($filename)) {
+            if ($backupFilename === null) {
+                return;
+            }
+
+            if ($converted || $this->fileDriver->isFile($filename)) {
                 $this->fileDriver->deleteFile($backupFilename);
                 return;
             }

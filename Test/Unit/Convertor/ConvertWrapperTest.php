@@ -204,6 +204,50 @@ class ConvertWrapperTest extends TestCase
 
         $this->assertFileDoesNotExist($destination);
         $this->assertSame([], glob($this->backupDir . '/yireo_webp2/*'));
+
+        file_put_contents($destination, 'outdated webp');
+        touch($destination, filemtime($source) - 1);
+        $directoryList = $this->createMock(DirectoryList::class);
+        $directoryList->method('getPath')->willReturn($source);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with($this->stringStartsWith('Unable to backup WebP image'));
+
+        (new ConvertWrapper($config, $logger, new FileDriver(), $directoryList))->convert($source, $destination);
+
+        $this->assertFileDoesNotExist($destination);
+        $this->assertSame('not an image', file_get_contents($source));
+    }
+
+    public function testFailedBackupKeepsDestinationReplacedBeforeCleanup(): void
+    {
+        $source = $this->tmpDir . '/source.jpg';
+        $destination = $this->tmpDir . '/source.webp';
+        $replacement = $this->tmpDir . '/replacement.webp';
+        $sourceTime = 1700000000;
+        file_put_contents($source, 'source');
+        touch($source, $sourceTime);
+        file_put_contents($destination, 'outdated');
+        touch($destination, $sourceTime - 1);
+        file_put_contents($replacement, 'regenerated');
+        touch($replacement, $sourceTime);
+
+        $directoryList = $this->createStub(DirectoryList::class);
+        $directoryList->method('getPath')->willReturn($source);
+        $config = $this->createStub(Config::class);
+        $config->method('getConvertors')->willReturn(['unknown']);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with($this->stringStartsWith('Unable to backup WebP image'));
+        $logger->expects($this->once())->method('debug')->willReturnCallback(
+            static function () use ($replacement, $destination): void {
+                rename($replacement, $destination);
+            }
+        );
+
+        (new ConvertWrapper($config, $logger, new FileDriver(), $directoryList))->convert($source, $destination);
+
+        $this->assertFileExists($destination);
+        $this->assertSame('regenerated', file_get_contents($destination));
+        $this->assertSame($sourceTime, filemtime($destination));
     }
 
     public function testConvertDoesNotFailWhenBackupFolderIsNotWritable()

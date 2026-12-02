@@ -30,6 +30,7 @@
         "yireo/magento2-next-gen-images": "^0.6.0"
     },
     "require-dev": {
+        "giorgiosironi/eris": "^1.0",
         "loki/magento2-functional-tests": "@dev",
         "magento/module-csp": "^100.4",
         "phpunit/phpunit": "^9.0|^10.0|^11.0",
