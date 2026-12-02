@@ -8,6 +8,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
 use Magento\Framework\Filesystem\Driver\File\Mime;
 use Magento\Framework\View\Asset\File\NotFoundException;
+use Magento\RemoteStorage\Model\Config as RemoteStorageConfig;
 use WebPConvert\Convert\Exceptions\ConversionFailed\InvalidInput\InvalidImageTypeException;
 use WebPConvert\Convert\Exceptions\ConversionFailedException;
 use Yireo\NextGenImages\Convertor\ConvertorInterface;
@@ -74,6 +75,11 @@ class Convertor implements ConvertorInterface
     private $mime;
 
     /**
+     * @var RemoteStorageConfig
+     */
+    private $remoteStorageConfig;
+
+    /**
      * Convertor constructor.
      * @param Config $config
      * @param File $imageFile
@@ -83,6 +89,7 @@ class Convertor implements ConvertorInterface
      * @param DirectoryList $directoryList
      * @param FileDriver $fileDriver
      * @param Mime $mime
+     * @param RemoteStorageConfig $remoteStorageConfig
      */
     public function __construct(
         Config $config,
@@ -92,7 +99,8 @@ class Convertor implements ConvertorInterface
         ImageFactory $imageFactory,
         DirectoryList $directoryList,
         FileDriver $fileDriver,
-        Mime $mime
+        Mime $mime,
+        RemoteStorageConfig $remoteStorageConfig
     ) {
         $this->config = $config;
         $this->imageFile = $imageFile;
@@ -102,6 +110,7 @@ class Convertor implements ConvertorInterface
         $this->directoryList = $directoryList;
         $this->fileDriver = $fileDriver;
         $this->mime = $mime;
+        $this->remoteStorageConfig = $remoteStorageConfig;
     }
 
     /**
@@ -285,22 +294,99 @@ class Convertor implements ConvertorInterface
         }
 
         $folder = $this->resolvePath(dirname($path));
+        $protectedRoots = array_unique([$mediaFolder, $pubFolder.'/media', $rootPubFolder.'/media']);
+        $allowedFolders = [$rootPubFolder, $pubFolder, $mediaFolder, $staticFolder];
 
-        foreach (array_unique([$mediaFolder, $pubFolder.'/media', $rootPubFolder.'/media']) as $protectedRoot) {
+        $this->assertNotInProtectedFolder($folder, $path, $protectedRoots);
+        if ($this->isInAllowedFolder($folder, $allowedFolders)) {
+            return;
+        }
+
+        // With remote storage, Yireo_NextGenImages converts a local copy of the image in var/tmp,
+        // so validate the folder of the original image instead
+        $originalFolder = $this->getOriginalFolderOfTmpCopy($folder, $mediaFolder, $staticFolder);
+        if ($originalFolder !== null) {
+            $this->assertNotInProtectedFolder($originalFolder, $path, $protectedRoots);
+            if ($this->isInAllowedFolder($originalFolder, $allowedFolders)) {
+                return;
+            }
+        }
+
+        throw new ConvertorException('Path "'.$path.'" is outside of the media and static folders');
+    }
+
+    /**
+     * Throw an exception when the folder is inside a protected media folder
+     *
+     * @param string $folder
+     * @param string $path
+     * @param string[] $protectedRoots
+     * @throws ConvertorException
+     */
+    private function assertNotInProtectedFolder(string $folder, string $path, array $protectedRoots): void
+    {
+        foreach ($protectedRoots as $protectedRoot) {
             foreach (self::PROTECTED_MEDIA_FOLDERS as $protectedFolder) {
                 if ($this->isInFolder($folder, $protectedRoot.'/'.$protectedFolder)) {
                     throw new ConvertorException('Path "'.$path.'" is inside a protected media folder');
                 }
             }
         }
+    }
 
-        foreach ([$rootPubFolder, $pubFolder, $mediaFolder, $staticFolder] as $allowedFolder) {
+    /**
+     * Check whether the folder is inside one of the allowed folders
+     *
+     * @param string $folder
+     * @param string[] $allowedFolders
+     * @return bool
+     */
+    private function isInAllowedFolder(string $folder, array $allowedFolders): bool
+    {
+        foreach ($allowedFolders as $allowedFolder) {
             if ($this->isInFolder($folder, $allowedFolder)) {
-                return;
+                return true;
             }
         }
 
-        throw new ConvertorException('Path "'.$path.'" is outside of the media and static folders');
+        return false;
+    }
+
+    /**
+     * Map a folder inside var/tmp to the folder of the original image, the same way as the remote storage support
+     * of Yireo_NextGenImages does: var/tmp/media to the media folder, var/tmp/static to the static folder and
+     * everything else in var/tmp to the Magento root. The original folder does not need to exist locally.
+     *
+     * @param string $folder
+     * @param string $mediaFolder
+     * @param string $staticFolder
+     * @return string|null
+     */
+    private function getOriginalFolderOfTmpCopy(string $folder, string $mediaFolder, string $staticFolder): ?string
+    {
+        try {
+            $tmpFolder = $this->resolvePath($this->directoryList->getPath(DirectoryList::TMP));
+        } catch (FileSystemException $exception) {
+            return null;
+        }
+
+        if (!$this->isInFolder($folder, $tmpFolder) || !$this->remoteStorageConfig->isEnabled()) {
+            return null;
+        }
+
+        $relativeFolder = substr($folder, strlen($tmpFolder));
+        $tmpSubFolders = [
+            '/'.DirectoryList::MEDIA => $mediaFolder,
+            '/'.DirectoryList::STATIC_VIEW => $staticFolder,
+        ];
+
+        foreach ($tmpSubFolders as $tmpSubFolder => $originalFolder) {
+            if ($this->isInFolder($relativeFolder, $tmpSubFolder)) {
+                return $this->resolvePath($originalFolder.substr($relativeFolder, strlen($tmpSubFolder)));
+            }
+        }
+
+        return $this->resolvePath($this->directoryList->getRoot().$relativeFolder);
     }
 
     private function isInFolder(string $path, string $folder): bool

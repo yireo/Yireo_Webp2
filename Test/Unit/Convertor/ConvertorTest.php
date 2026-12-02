@@ -9,6 +9,7 @@ use Magento\Framework\Filesystem\Driver\File\Mime;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\Phrase;
 use Magento\Framework\View\Asset\File\NotFoundException;
+use Magento\RemoteStorage\Model\Config as RemoteStorageConfig;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use WebPConvert\Convert\Exceptions\ConversionFailed\InvalidInput\InvalidImageTypeException;
@@ -258,7 +259,8 @@ class ConvertorTest extends TestCase
             $imageFactory,
             $this->getDirectoryList(),
             $this->createMock(FileDriver::class),
-            $this->getMimeMock()
+            $this->getMimeMock(),
+            $this->getRemoteStorageConfigMock(false)
         );
 
         $image = new Image('/tmp/pub/test/foobar.jpg', '/test/foobar.jpg', $givenSrcSet);
@@ -462,6 +464,260 @@ class ConvertorTest extends TestCase
         $convertor->convertImage(new Image('/tmp/pub/media/catalog/product/foobar.jpg', '/foobar.jpg'));
         $convertor->convertImage(new Image('/tmp/pub/media/customer-images/foobar.jpg', '/foobar.jpg'));
         $convertor->convertImage(new Image('/tmp/pub/static/frontend/Magento/luma/foobar.png', '/foobar.png'));
+    }
+
+    /**
+     * With remote storage, Yireo_NextGenImages converts a local copy of the image in var/tmp
+     */
+    public function testConvertImageAllowsTmpCopiesOfMediaAndStaticPathsWithRemoteStorage()
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(true);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->exactly(4))->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $imageFile,
+            $convertWrapper,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+        $convertor->convertImage(new Image('/tmp/var/tmp/media/catalog/product/foobar.jpg', '/foobar.jpg'));
+        $convertor->convertImage(new Image('/tmp/var/tmp/pub/media/catalog/product/cache/a/foobar.jpg', '/foobar.jpg'));
+        $convertor->convertImage(new Image('/tmp/var/tmp/static/frontend/Magento/luma/foobar.png', '/foobar.png'));
+        $convertor->convertImage(new Image('/tmp/var/tmp/pub/static/frontend/Magento/luma/foobar.png', '/foobar.png'));
+    }
+
+    /**
+     * @dataProvider getDisallowedTmpPaths
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('getDisallowedTmpPaths')]
+    public function testConvertImageRejectsDisallowedTmpPathsWithRemoteStorage(string $path, string $expectedMessage)
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(true);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $imageFile,
+            $convertWrapper,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        $convertor->convertImage(new Image($path, '/foobar.jpg'));
+    }
+
+    public static function getDisallowedTmpPaths(): array
+    {
+        return [
+            'customer media' => ['/tmp/var/tmp/media/customer/a/b/foobar.jpg', 'is inside a protected media folder'],
+            'customer media below pub' => ['/tmp/var/tmp/pub/media/customer/a/b/foobar.jpg', 'is inside a protected media folder'],
+            'downloadable media' => ['/tmp/var/tmp/media/downloadable/files/foobar.jpg', 'is inside a protected media folder'],
+            'downloadable media below pub' => ['/tmp/var/tmp/pub/media/downloadable/files/foobar.jpg', 'is inside a protected media folder'],
+            'import media' => ['/tmp/var/tmp/media/import/foobar.jpg', 'is inside a protected media folder'],
+            'traversal into customer media' => ['/tmp/var/tmp/media/catalog/../customer/foobar.jpg', 'is inside a protected media folder'],
+            'tmp root' => ['/tmp/var/tmp/foobar.jpg', 'is outside of the media and static folders'],
+            'outside pub' => ['/tmp/var/tmp/app/etc/foobar.jpg', 'is outside of the media and static folders'],
+            'traversal out of pub' => ['/tmp/var/tmp/pub/../app/etc/foobar.jpg', 'is outside of the media and static folders'],
+            'traversal out of tmp' => ['/tmp/var/tmp/media/../../../app/etc/foobar.jpg', 'is outside of the media and static folders'],
+        ];
+    }
+
+    public function testConvertImageRejectsTmpPathsWithoutRemoteStorage()
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(true);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $imageFile,
+            $convertWrapper,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(false)
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('is outside of the media and static folders');
+        $convertor->convertImage(new Image('/tmp/var/tmp/media/catalog/product/foobar.jpg', '/foobar.jpg'));
+    }
+
+    public function testConvertImageDoesNotCheckRemoteStorageForPathsOutsideTmp()
+    {
+        $imageFile = $this->createMock(File::class);
+        $imageFile->method('fileExists')->willReturn(true);
+        $imageFile->method('needsConversion')->willReturn(true);
+        $remoteStorageConfig = $this->createMock(RemoteStorageConfig::class);
+        $remoteStorageConfig->expects($this->never())->method('isEnabled');
+
+        $convertor = $this->getConvertor($this->getConfigMock(), $imageFile, remoteStorageConfig: $remoteStorageConfig);
+        $convertor->convertImage(new Image('/tmp/pub/media/catalog/product/foobar.jpg', '/foobar.jpg'));
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('is outside of the media and static folders');
+        $convertor->convertImage(new Image('/var/www/app/etc/foobar.png', '/foobar.png'));
+    }
+
+    public function testConvertImageAllowsTmpCopyInSymlinkedTmpFolderWithRemoteStorage()
+    {
+        $fileDriver = $this->getFileDriverWithRealPaths(['/tmp/var/tmp' => '/mnt/shared/tmp']);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->once())
+            ->method('convert')
+            ->with(
+                '/tmp/var/tmp/media/catalog/product/foobar.jpg',
+                '/tmp/var/tmp/media/catalog/product/foobar.webp'
+            );
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            fileDriver: $fileDriver,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+
+        $convertor->convertImage(new Image('/tmp/var/tmp/media/catalog/product/foobar.jpg', '/foobar.jpg'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('getSymlinkedTmpPaths')]
+    public function testConvertImageRejectsSymlinkedTmpFoldersWithRemoteStorage(
+        string $symlinkTarget,
+        string $expectedMessage
+    ) {
+        $fileDriver = $this->getFileDriverWithRealPaths(['/tmp/var/tmp/media/catalog/link' => $symlinkTarget]);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            fileDriver: $fileDriver,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        $convertor->convertImage(new Image('/tmp/var/tmp/media/catalog/link/foobar.jpg', '/foobar.jpg'));
+    }
+
+    public static function getSymlinkedTmpPaths(): array
+    {
+        return [
+            'symlink outside of pub' => ['/etc', 'is outside of the media and static folders'],
+            'symlink into customer media' => ['/tmp/pub/media/customer', 'is inside a protected media folder'],
+            'symlink into tmp copy of customer media' => [
+                '/tmp/var/tmp/media/customer',
+                'is inside a protected media folder'
+            ],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('getTmpPathsWithCustomMediaFolder')]
+    public function testConvertImageMapsTmpCopiesToCustomMediaFolderWithRemoteStorage(
+        string $path,
+        ?string $expectedMessage
+    ) {
+        $directoryList = $this->createMock(DirectoryList::class);
+        $directoryList->method('getRoot')->willReturn('/tmp');
+        $directoryList->method('getPath')->willReturnMap([
+            [DirectoryList::PUB, '/tmp/pub'],
+            [DirectoryList::MEDIA, '/srv/media'],
+            [DirectoryList::STATIC_VIEW, '/tmp/pub/static'],
+            [DirectoryList::TMP, '/tmp/var/tmp'],
+        ]);
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($expectedMessage === null ? $this->once() : $this->never())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            directoryList: $directoryList,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+
+        if ($expectedMessage !== null) {
+            $this->expectException(ConvertorException::class);
+            $this->expectExceptionMessage($expectedMessage);
+        }
+
+        $convertor->convertImage(new Image($path, '/foobar.jpg'));
+    }
+
+    public static function getTmpPathsWithCustomMediaFolder(): array
+    {
+        return [
+            'catalog media' => ['/tmp/var/tmp/media/catalog/product/foobar.jpg', null],
+            'customer media' => ['/tmp/var/tmp/media/customer/a/b/foobar.jpg', 'is inside a protected media folder'],
+            'downloadable media' => [
+                '/tmp/var/tmp/media/downloadable/files/foobar.jpg',
+                'is inside a protected media folder'
+            ],
+        ];
+    }
+
+    public function testConvertImageAllowsTmpCopiesOfSrcSetImagesWithRemoteStorage()
+    {
+        $imageFactory = $this->createMock(ImageFactory::class);
+        $imageFactory->method('createFromUrl')->willReturnCallback(function (string $url) {
+            return new Image('/tmp/var/tmp' . $url, $url);
+        });
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->exactly(2))->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            $imageFactory,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+        $image = new Image(
+            '/tmp/var/tmp/media/catalog/foobar.jpg',
+            '/media/catalog/foobar.jpg',
+            '/media/catalog/foobar-2x.jpg 2x'
+        );
+
+        $webpImage = $convertor->convertImage($image);
+        $this->assertSame('/media/catalog/foobar-2x.webp 2x', $webpImage->getSrcSet());
+    }
+
+    public function testConvertImageRejectsTmpCopiesOfProtectedSrcSetImagesWithRemoteStorage()
+    {
+        $imageFactory = $this->createMock(ImageFactory::class);
+        $imageFactory->method('createFromUrl')->willReturnCallback(function (string $url) {
+            return new Image('/tmp/var/tmp' . $url, $url);
+        });
+        $convertWrapper = $this->createMock(ConvertWrapper::class);
+        $convertWrapper->expects($this->once())->method('convert');
+
+        $convertor = $this->getConvertor(
+            $this->getConfigMock(),
+            $this->getImageFileMock(),
+            $convertWrapper,
+            null,
+            $imageFactory,
+            remoteStorageConfig: $this->getRemoteStorageConfigMock(true)
+        );
+        $image = new Image(
+            '/tmp/var/tmp/media/catalog/foobar.jpg',
+            '/media/catalog/foobar.jpg',
+            '/media/customer/foobar-2x.jpg 2x'
+        );
+
+        $this->expectException(ConvertorException::class);
+        $this->expectExceptionMessage('is inside a protected media folder');
+        $convertor->convertImage($image);
     }
 
     public function testItWillWrapNotFoundExceptionOfSrcSetImage()
@@ -857,6 +1113,7 @@ class ConvertorTest extends TestCase
      * @param DirectoryList|null $directoryList
      * @param FileDriver|null $fileDriver
      * @param Mime|null $mime
+     * @param RemoteStorageConfig|null $remoteStorageConfig
      * @return Convertor
      */
     private function getConvertor(
@@ -867,7 +1124,8 @@ class ConvertorTest extends TestCase
         ?ImageFactory $imageFactory = null,
         ?DirectoryList $directoryList = null,
         ?FileDriver $fileDriver = null,
-        ?Mime $mime = null
+        ?Mime $mime = null,
+        ?RemoteStorageConfig $remoteStorageConfig = null
     ): Convertor {
         return new Convertor(
             $config ?? $this->createMock(Config::class),
@@ -877,7 +1135,8 @@ class ConvertorTest extends TestCase
             $imageFactory ?? $this->createMock(ImageFactory::class),
             $directoryList ?? $this->getDirectoryList(),
             $fileDriver ?? $this->createMock(FileDriver::class),
-            $mime ?? $this->getMimeMock()
+            $mime ?? $this->getMimeMock(),
+            $remoteStorageConfig ?? $this->getRemoteStorageConfigMock(false)
         );
     }
 
@@ -933,6 +1192,17 @@ class ConvertorTest extends TestCase
     }
 
     /**
+     * @param bool $enabled
+     * @return RemoteStorageConfig&MockObject
+     */
+    private function getRemoteStorageConfigMock(bool $enabled): RemoteStorageConfig
+    {
+        $remoteStorageConfig = $this->createMock(RemoteStorageConfig::class);
+        $remoteStorageConfig->method('isEnabled')->willReturn($enabled);
+        return $remoteStorageConfig;
+    }
+
+    /**
      * @return DirectoryList&MockObject
      */
     private function getDirectoryList(): DirectoryList
@@ -943,6 +1213,7 @@ class ConvertorTest extends TestCase
             [DirectoryList::PUB, '/tmp/pub'],
             [DirectoryList::MEDIA, '/tmp/pub/media'],
             [DirectoryList::STATIC_VIEW, '/tmp/pub/static'],
+            [DirectoryList::TMP, '/tmp/var/tmp'],
         ]);
 
         return $directoryList;
