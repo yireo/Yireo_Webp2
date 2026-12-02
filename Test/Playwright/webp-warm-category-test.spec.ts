@@ -3,6 +3,7 @@ import {Page} from '@playwright/test';
 import {configureWebp, expect, test} from '@yireo-webp2/webp';
 
 const colors = {red: [224, 32, 32], blue: [32, 32, 224]};
+const expectJpegOnly = process.env.WEBP_TEST_EXPECT_JPEG_ONLY === '1';
 
 async function jpeg(page: Page, rgb: number[]) {
     return page.evaluate(rgb => {
@@ -35,10 +36,11 @@ async function inspectCategory(page: Page, categoryId: number, prefix: string) {
             return {url: img.currentSrc, pixel: Array.from(ctx.getImageData(0, 0, 1, 1).data)};
         });
         const pathname = new URL(selected.url).pathname;
-        expect(pathname).toMatch(new RegExp(`/${name}(?:_\\d+)?\\.jpg(?:\\.webp)?$`));
+        const extension = expectJpegOnly ? '\\.jpg' : '\\.jpg\\.webp';
+        expect(pathname, `Selected image for ${name}`).toMatch(new RegExp(`/${name}(?:_\\d+)?${extension}$`));
         const asset = await page.request.get(selected.url);
         expect(asset.status()).toBe(200);
-        expect(asset.headers()['content-type']).toContain(pathname.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+        expect(asset.headers()['content-type']).toContain(expectJpegOnly ? 'image/jpeg' : 'image/webp');
         rgb.forEach((value, i) => expect(Math.abs(selected.pixel[i] - value), name).toBeLessThan(20));
         urls.push(selected.url);
     }
@@ -49,11 +51,6 @@ test('each category tile retains its own decoded image on a warm visit', async (
     test.slow();
     const prefix = 'webp159-' + randomUUID().slice(0, 8);
     const password = randomUUID() + 'Aa1!';
-    await configureWebp(page, {adminUser: {
-        username: prefix, password, email: `${prefix}@example.com`,
-        resources: ['Magento_Catalog::catalog', 'Magento_Catalog::products', 'Magento_Catalog::categories'],
-    }});
-
     let token = '';
     async function api(method: string, path: string, data?: object) {
         const response = await page.request.fetch('/rest/V1/' + path, {
@@ -72,6 +69,11 @@ test('each category tile retains its own decoded image on a warm visit', async (
     let categoryId: number | undefined;
     const skus: string[] = [];
     try {
+        const setup = await configureWebp(page, {adminUser: {
+            username: prefix, password, email: `${prefix}@example.com`,
+            resources: ['Magento_Catalog::catalog', 'Magento_Catalog::products', 'Magento_Catalog::categories'],
+        }});
+        expect(setup?.adminUser).toEqual([expect.objectContaining({username: prefix, user_id: expect.any(Number)})]);
         token = await api('POST', 'integration/admin/token', {username: prefix, password});
         const root = await api('GET', 'categories?depth=0');
         const category = await api('POST', 'categories', {category: {
@@ -80,8 +82,11 @@ test('each category tile retains its own decoded image on a warm visit', async (
         categoryId = Number(category.id);
         for (const [color, rgb] of Object.entries(colors)) {
             const sku = `${prefix}-${color}`;
-            await configureWebp(page, {product: {sku, name: sku, category_ids: categoryId}});
             skus.push(sku);
+            await configureWebp(page, {
+                product: {sku, name: sku, category_ids: categoryId},
+                config: {'yireo_webp2/settings/skip_larger_webp': 0},
+            });
             await api('POST', `products/${sku}/media`, {entry: {
                 media_type: 'image', label: sku, position: 1, disabled: false,
                 types: ['image', 'small_image', 'thumbnail'],
@@ -89,14 +94,26 @@ test('each category tile retains its own decoded image on a warm visit', async (
             }});
         }
 
+        await page.goto(`/catalog/category/view/id/${categoryId}/?prime=1`);
+        const originals = await page.locator('.products.list .product-item img.product-image-photo')
+            .evaluateAll((images: HTMLImageElement[]) => images.map(img => img.src));
+        expect(originals).toHaveLength(2);
+        for (const original of originals) expect((await page.request.get(original)).status()).toBe(200);
+
         const first = await inspectCategory(page, categoryId, prefix);
         expect(await inspectCategory(page, categoryId, prefix)).toEqual(first);
     } finally {
-        try {
-            for (const sku of skus) await api('DELETE', 'products/' + sku);
-            if (categoryId) await api('DELETE', 'categories/' + categoryId);
-        } finally {
-            await configureWebp(page, {adminUser: {username: prefix, delete: true}});
+        for (const path of [...skus.map(sku => 'products/' + sku), ...(categoryId ? ['categories/' + categoryId] : [])]) {
+            try {
+                expect.soft(await api('DELETE', path), `Delete ${path}`).toBe(true);
+            } catch (error) {
+                expect.soft(String(error), `Delete ${path}`).toBe('');
+            }
         }
+        const cleanup = await configureWebp(page, {
+            adminUser: {username: prefix, delete: true},
+            config: {'yireo_webp2/settings/skip_larger_webp': 1},
+        });
+        expect(cleanup?.adminUser).toEqual([{username: prefix, deleted: true}]);
     }
 });

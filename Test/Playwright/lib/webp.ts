@@ -74,6 +74,7 @@ export async function configureWebp(page: Page, payload: ConfigurePayload = {}) 
     if (productErrors.length > 0) {
         throw new Error('Configure product error: ' + productErrors.join(', '));
     }
+    return data.result;
 }
 
 /**
