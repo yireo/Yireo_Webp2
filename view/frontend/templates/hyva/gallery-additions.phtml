@@ -61,22 +61,17 @@ $script = <<<SCRIPT
     });
 
     document.addEventListener('gallery-init', ({detail: galleryData}) => {
-        if (!yireoWebp2IsSupported()) {
+        if (!galleryData || !yireoWebp2IsSupported()) {
             return;
         }
 
-        if (galleryData.images) {
-            galleryData.images.forEach(function (image) {
-                yireoWebp2ReplaceImage(image);
-            });
-        }
-
-        if (galleryData.initialImages) {
-            galleryData.initialImages.forEach(function (image) {
-                yireoWebp2ReplaceImage(image);
-            });
-        }
-
+        ['images', 'initialImages', 'initImages'].forEach(function (key) {
+            if (Array.isArray(galleryData[key])) {
+                galleryData[key].forEach(function (image) {
+                    yireoWebp2ReplaceImage(image);
+                });
+            }
+        });
     });
 SCRIPT;
 ?>
