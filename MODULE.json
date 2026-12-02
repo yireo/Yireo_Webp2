@@ -22,9 +22,12 @@
     "skip_magento_versions": [],
     "skip_css_utils": false,
     "modules": [
+        "Hyva_Theme",
         "Magento_AdminNotification",
+        "Magento_Authorization",
         "Magento_Backend",
         "Magento_Catalog",
+        "Magento_CatalogGraphQl",
         "Magento_CatalogInventory",
         "Magento_Checkout",
         "Magento_Cms",
@@ -35,6 +38,9 @@
         "Magento_Customer",
         "Magento_Directory",
         "Magento_Eav",
+        "Magento_EavGraphQl",
+        "Magento_GraphQl",
+        "Magento_GraphQlResolverCache",
         "Magento_Indexer",
         "Magento_LayeredNavigation",
         "Magento_MediaGalleryUiApi",
@@ -43,13 +49,16 @@
         "Magento_PageCache",
         "Magento_Payment",
         "Magento_Quote",
+        "Magento_QuoteGraphQl",
         "Magento_RemoteStorage",
         "Magento_Robots",
         "Magento_Rule",
         "Magento_Sales",
         "Magento_SalesSequence",
+        "Magento_Search",
         "Magento_Sitemap",
         "Magento_Store",
+        "Magento_StoreGraphQl",
         "Magento_Swatches",
         "Magento_Theme",
         "Magento_Variable",
@@ -74,6 +83,16 @@
             "description": ""
         },
         {
+            "path": "yireo_webp2/settings/auto_limit",
+            "label": "Settings > Auto-limit quality for JPEG images",
+            "description": ""
+        },
+        {
+            "path": "yireo_webp2/settings/skip_larger_webp",
+            "label": "Settings > Skip WebP images larger than the original",
+            "description": ""
+        },
+        {
             "path": "yireo_webp2/settings/module_version",
             "label": "Settings > Module version",
             "description": ""
@@ -90,8 +109,8 @@
         }
     ],
     "tests": {
-        "unit": 46,
-        "integration": 25,
-        "functional": 31
+        "unit": 83,
+        "integration": 50,
+        "functional": 87
     }
 }
