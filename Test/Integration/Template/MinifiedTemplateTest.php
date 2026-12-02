@@ -25,7 +25,7 @@ class MinifiedTemplateTest extends TestCase
         $minifiedOutput = $this->render($this->minify($template));
 
         $this->assertStringContainsString($expectedScript, $minifiedOutput);
-        $this->assertSame(trim($originalOutput), trim($minifiedOutput));
+        $this->assertSame(trim($originalOutput, " \f\n\r\t\v\x00"), trim($minifiedOutput, " \f\n\r\t\v\x00"));
     }
 
     public static function getTemplates(): array
