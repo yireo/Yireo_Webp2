@@ -48,28 +48,19 @@ class ConfigTest extends TestCase
         $this->assertFalse($config->allowImageCreation());
     }
 
-    public function testGetQualityLevel()
+    public function testGetQualityLevel(): void
     {
-        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
-        $storeManager = $this->createMock(StoreManagerInterface::class);
-        $nextGenImagesConfig = $this->createMock(NextGenImagesConfig::class);
-        $config = new Config($scopeConfig, $storeManager, $nextGenImagesConfig);
-        $this->assertEquals(1, $config->getQualityLevel());
-
-        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
-        $scopeConfig->method('getValue')->willReturn(42);
-        $config = new Config($scopeConfig, $storeManager, $nextGenImagesConfig);
-        $this->assertEquals(42, $config->getQualityLevel());
-
-        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
-        $scopeConfig->method('getValue')->willReturn(142);
-        $config = new Config($scopeConfig, $storeManager, $nextGenImagesConfig);
-        $this->assertEquals(100, $config->getQualityLevel());
-
-        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
-        $scopeConfig->method('getValue')->willReturn(0);
-        $config = new Config($scopeConfig, $storeManager, $nextGenImagesConfig);
-        $this->assertEquals(1, $config->getQualityLevel());
+        $cases = [
+            'unset' => [null, 1],
+            'below minimum' => [0, 1],
+            'minimum' => ['1', 1],
+            'intermediate' => [42, 42],
+            'maximum' => ['100', 100],
+            'above maximum' => [101, 100],
+        ];
+        foreach ($cases as $label => [$storedQuality, $expected]) {
+            $this->assertSame($expected, $this->getConfig($storedQuality)->getQualityLevel(), $label);
+        }
     }
 
     public function testGetConvertors()
