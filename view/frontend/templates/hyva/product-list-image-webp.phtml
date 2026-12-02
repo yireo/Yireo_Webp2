@@ -12,7 +12,7 @@ $script = <<<SCRIPT
             return;
         }
 
-        var attributePattern = /^(?:@|x-on:)update-gallery-(\d+)(?:\.|$)/;
+        var attributePattern = /^(?:@|x-on:)update-gallery-(\d+)(?:\.|\$)/;
         var imagesByProductId = {};
 
         var getImageUrl = function (detail) {
