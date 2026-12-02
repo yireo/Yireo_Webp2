@@ -9,6 +9,13 @@ for (const supported of [true, false]) {
         const sku = `gallery183-${randomUUID().slice(0, 8)}`;
         const password = randomUUID() + 'Aa1!';
         const theme = 'Hyva/default';
+        try {
+            await configureWebp(page, {theme});
+        } catch (error) {
+            test.skip(error instanceof Error && error.message === `Configure theme error: Theme "${theme}" not found`,
+                `Stock theme "${theme}" is not installed`);
+            throw error;
+        }
         const responses = new Map<string, Response>();
         let token = '';
         try {
