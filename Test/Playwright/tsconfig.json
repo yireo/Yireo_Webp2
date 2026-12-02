@@ -1,3 +1,8 @@
 {
-    "extends": "../../../../loki/magento2-functional-tests/Test/Playwright/tsconfig.json"
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "@yireo-webp2/*": ["lib/*"]
+        }
+    }
 }
