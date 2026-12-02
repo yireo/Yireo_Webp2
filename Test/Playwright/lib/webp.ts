@@ -158,11 +158,16 @@ export async function expectWebpPicture(page: Page, imageName: string) {
     const response = await page.request.get(webpUrl);
     expect(response.status(), `Status of ${webpUrl}`).toBe(200);
     expect(response.headers()['content-type']).toContain('image/webp');
+    const bytes = await response.body();
+    expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
 
-    await expect.poll(
-        () => image.evaluate((element: HTMLImageElement) => element.complete ? element.currentSrc : ''),
-        {message: `Browser picks the WebP image for "${imageName}"`}
-    ).toMatch(/\.webp$/);
+    await image.scrollIntoViewIfNeeded();
+    const selectedUrl = await image.evaluate(async (element: HTMLImageElement) => {
+        await element.decode();
+        return element.currentSrc;
+    });
+    expect(selectedUrl, `Browser decodes the WebP source for "${imageName}"`).toBe(new URL(webpUrl, page.url()).href);
 }
 
 /**
