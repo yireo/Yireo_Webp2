@@ -62,6 +62,11 @@ In that case, add the WebP URL to the data that is passed to your JavaScript com
 - If the data comes from your own PHP code, add the WebP URL there.
 - In your Alpine.js component, pick the WebP URL when the `webp` class is set on the `<body>` (added by `view/frontend/templates/hyva/add-webp-class-to-body.phtml`) and the original URL otherwise. See `view/frontend/templates/hyva/gallery-additions.phtml` for an example of swapping in WebP URLs (`*_webp` properties) in JavaScript.
 
+#### Does the Hyvä product gallery use WebP images?
+Yes. The Hyvä gallery renders its images with Alpine.js bindings like `:src="image.img"`, which can not be converted in PHP. Instead, the Yireo NextGenImages module adds WebP URLs (`img_webp`, `full_webp` and `thumb_webp`) to the gallery data of `getGalleryImagesJson()`. It wraps the global `initGallery()` function to dispatch a `gallery-init` event with this data. The template `view/frontend/templates/hyva/gallery-additions.phtml` then replaces the image URLs with their WebP URLs in the browser, before Alpine.js renders the gallery. Both the gallery data of Hyvä 1.5 (`initImages`) and of older versions (`images` and `initialImages`) are supported.
+
+If you use a custom gallery template, make sure it still defines a global `initGallery()` function that returns the gallery data. Otherwise, dispatch the `gallery-init` event yourself with the gallery data as `detail`, before Alpine.js renders the gallery.
+
 #### Do swatches in Hyvä product lists switch the WebP image?
 Yes. When a swatch is selected, Hyvä dispatches an `update-gallery-<productId>` event that only changes the `src` of the `<img>`. The template `view/frontend/templates/hyva/product-list-image-webp.phtml` updates the WebP `<source>` of the `<picture>` as well, using the WebP image of the swatch response. Product list images are picked up once the page is loaded. If you add product cards later on (for instance via AJAX), call `window.yireoWebp2BindProductListImages(element)` for the new HTML.
 
