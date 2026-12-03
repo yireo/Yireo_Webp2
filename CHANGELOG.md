@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 03 December 2026
+### Fixed
+- Shops using Luma or another non-Hyvä theme can install WebP2 without installing the Hyvä Theme module.
+
 ## [0.15.0] - 02 December 2026
 ### Added
 - Serve the original image by default when WebP is no smaller. Keep the converted file to avoid repeating the conversion; this size check can be disabled.
