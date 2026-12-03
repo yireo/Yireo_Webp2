@@ -17,26 +17,35 @@ jobs:
   has-playwright:
     runs-on: ubuntu-latest
     outputs:
-      has_tests: ${{ steps.check.outputs.has_tests }}
+      runs: ${{ steps.check.outputs.runs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: Test/Playwright
+          sparse-checkout: |
+            Test/Playwright
+            .github/workflows
 
       - name: Check for Playwright tests
         id: check
         shell: bash
         run: |
-          if find "$GITHUB_WORKSPACE/Test/Playwright" -type f -name '*.spec.ts' -not -path '*/node_modules/*' -print -quit 2>/dev/null | grep -q .; then
-            echo "has_tests=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No Playwright tests found in Test/Playwright, skipping"
-            echo "has_tests=false" >> "$GITHUB_OUTPUT"
-          fi
+          runs='[]'
+          for theme in luma hyva; do
+            filter=$(bash .github/workflows/playwright-filter.sh "$theme")
+            if [[ -n $filter ]]; then
+              runs=$(jq -c --arg theme "$theme" --arg filter "$filter" '. + [{$theme, $filter}]' <<< "$runs")
+            fi
+          done
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
 
   playwright:
     needs: has-playwright
-    if: needs.has-playwright.outputs.has_tests == 'true'
+    if: needs.has-playwright.outputs.runs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.has-playwright.outputs.runs) }}
+    name: Playwright (${{ matrix.theme }})
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.PLAYWRIGHT_JOB_TIMEOUT || '45') }}
     container:
@@ -114,6 +123,8 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Setting up module variables
+        env:
+          PLAYWRIGHT_THEME: ${{ matrix.theme }}
         shell: bash
         run: |
           COMPOSER_NAME=$(jq -er '.name' composer.json)
@@ -122,7 +133,7 @@ jobs:
           [[ "$MAGENTO_MODULE" =~ ^[A-Za-z0-9]+_[A-Za-z0-9]+$ ]] || { echo "::error::Invalid module name"; exit 1; }
           echo "COMPOSER_NAME=$COMPOSER_NAME" >> "$GITHUB_ENV"
           echo "MAGENTO_MODULE=$MAGENTO_MODULE" >> "$GITHUB_ENV"
-          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit") | to_entries | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
+          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit") | to_entries | map(select(env.PLAYWRIGHT_THEME == "hyva" or (.key | test("^(hyva-themes/|loki-checkout/magento2-hyva$)") | not))) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
           echo "COMPOSER_DEV_REQUIREMENTS=$COMPOSER_DEV_REQUIREMENTS" >> "$GITHUB_ENV"
           PHP_CONTAINER="${{ job.services.php.id }}"
           if [ -z "$PHP_CONTAINER" ] && [ -n "$ACT" ]; then
@@ -170,9 +181,9 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: /tmp/composer-cache
-          key: composer-playwright-${{ env.MAGENTO_VERSION }}-${{ hashFiles('composer.json') }}
+          key: composer-playwright-${{ matrix.theme }}-${{ env.MAGENTO_VERSION }}-${{ hashFiles('composer.json') }}
           restore-keys: |
-            composer-playwright-${{ env.MAGENTO_VERSION }}-
+            composer-playwright-${{ matrix.theme }}-${{ env.MAGENTO_VERSION }}-
 
       - name: Copy Composer cache into PHP container
         if: github.event.pull_request.head.repo.fork != true && !env.ACT
@@ -182,6 +193,22 @@ jobs:
           echo "COMPOSER_CACHE_DIR=$COMPOSER_CACHE_DIR" >> "$GITHUB_ENV"
           docker exec -u root "$PHP_CONTAINER" mkdir -p "$COMPOSER_CACHE_DIR"
           docker cp /tmp/composer-cache/. "$PHP_CONTAINER:$COMPOSER_CACHE_DIR"
+
+      - name: Install Hyva dependencies
+        if: matrix.theme == 'hyva'
+        run: |
+          docker exec -u root -w /tmp/magento -e COMPOSER_NAME "$PHP_CONTAINER" bash -ec '
+            extra=()
+            if [[ $COMPOSER_NAME == loki-checkout/* ]]; then
+              extra+=(loki-checkout/magento2-hyva)
+            fi
+            composer config repositories.local-source path /tmp/magento/package-source
+            composer require -n --prefer-dist -- "${COMPOSER_NAME}:@dev" "${extra[@]}" \
+              hyva-themes/magento2-default-theme-csp hyva-themes/magento2-theme-module \
+              hyva-themes/magento2-base-layout-reset hyva-themes/magento2-email-module \
+              hyva-themes/magento2-graphql-tokens hyva-themes/magento2-graphql-view-model \
+              hyva-themes/magento2-compat-module-fallback
+          '
 
       - name: Add module source
         run: |
@@ -196,20 +223,13 @@ jobs:
             EXTRA_PACKAGES=""
             case "${COMPOSER_NAME}" in
               loki-checkout/*) 
-                EXTRA_PACKAGES="loki-checkout/magento2-core-cli loki-checkout/magento2-csp loki-checkout/magento2-functional-tests:dev-main loki-checkout/magento2-luma loki-checkout/magento2-hyva loki-checkout/magento2-sample-data"
+                EXTRA_PACKAGES="loki-checkout/magento2-core-cli loki-checkout/magento2-csp loki-checkout/magento2-functional-tests:dev-main loki-checkout/magento2-luma loki-checkout/magento2-sample-data"
                 ;;
             esac
             composer require -n --prefer-dist -- \
               "${COMPOSER_NAME}:@dev" ${EXTRA_PACKAGES} \
               loki/magento2-functional-tests:dev-main \
-              yireo/magento2-enable-module-sequence:@dev \
-              hyva-themes/magento2-default-theme-csp \
-              hyva-themes/magento2-theme-module \
-              hyva-themes/magento2-base-layout-reset \
-              hyva-themes/magento2-email-module \
-              hyva-themes/magento2-graphql-tokens \
-              hyva-themes/magento2-graphql-view-model \
-              hyva-themes/magento2-compat-module-fallback
+              yireo/magento2-enable-module-sequence:@dev
             test -z "${COMPOSER_DEV_REQUIREMENTS}" || composer require -n --dev --prefer-dist --with-all-dependencies -- ${COMPOSER_DEV_REQUIREMENTS}
           '
 
@@ -218,6 +238,8 @@ jobs:
         run: docker cp "$PHP_CONTAINER:$COMPOSER_CACHE_DIR/." /tmp/composer-cache/
 
       - name: Setup Magento
+        env:
+          PLAYWRIGHT_THEME: ${{ matrix.theme }}
         run: |
           ENV_ARGS=""
           for VAR in $(env | grep -oE '^(MAGENTO|MYSQL|OPENSEARCH|DISABLE)_[A-Z_]+'); do
@@ -226,6 +248,7 @@ jobs:
           docker exec \
             -u root \
             -e COMPOSER_NAME \
+            -e PLAYWRIGHT_THEME \
             $ENV_ARGS \
             "$PHP_CONTAINER" bash -lc '
             set -e
@@ -236,10 +259,14 @@ jobs:
             EXTRA_MODULES=""
             case "${COMPOSER_NAME}" in
               loki-checkout/*)
-                EXTRA_MODULES="LokiCheckout_CoreCli LokiCheckout_Csp LokiCheckout_FunctionalTests LokiCheckout_Luma LokiCheckout_Hyva LokiCheckout_SampleData"
+                EXTRA_MODULES="LokiCheckout_CoreCli LokiCheckout_Csp LokiCheckout_FunctionalTests LokiCheckout_Luma LokiCheckout_SampleData"
+                if [[ $PLAYWRIGHT_THEME == hyva ]]; then EXTRA_MODULES+=" LokiCheckout_Hyva"; fi
                 ;;
             esac
-            bin/magento module:sequence -n Loki_FunctionalTests Hyva_Theme Hyva_BaseLayoutReset Hyva_Email Hyva_GraphqlTokens Hyva_GraphqlViewModel Hyva_OrderCancellationWebapi Hyva_CompatModuleFallback ${EXTRA_MODULES} ${MAGENTO_MODULE}
+            if [[ $PLAYWRIGHT_THEME == hyva ]]; then
+              EXTRA_MODULES+=" Hyva_Theme Hyva_BaseLayoutReset Hyva_Email Hyva_GraphqlTokens Hyva_GraphqlViewModel Hyva_OrderCancellationWebapi Hyva_CompatModuleFallback"
+            fi
+            bin/magento module:sequence -n Loki_FunctionalTests ${EXTRA_MODULES} "${MAGENTO_MODULE}"
             bin/magento setup:upgrade
             bin/magento config:set dev/static/sign 0
             bin/magento setup:static-content:deploy -f --area frontend --area adminhtml en_US
@@ -305,13 +332,14 @@ jobs:
           TEST_TIMEOUT: ${{ vars.TEST_TIMEOUT || '60000' }}
           PLAYWRIGHT_RETRIES: ${{ vars.PLAYWRIGHT_RETRIES || '1' }}
           PLAYWRIGHT_MAX_FAILURES: ${{ vars.PLAYWRIGHT_MAX_FAILURES || '5' }}
+          SPEC_FILTER: ${{ matrix.filter }}
           NODE_TLS_REJECT_UNAUTHORIZED: "0"
         run: |
           echo "Creating /tmp/magento/.env.playwright..."
           printf "TEST_URL=%s\nTEST_TOKEN=loki\nMODULE_NAME=%s\n" "${MAGENTO_BASE_URL}" "${MAGENTO_MODULE}" > /tmp/magento/.env.playwright
 
           echo "Running Playwright tests for project ${MAGENTO_MODULE}"
-          npx playwright test \
+          npx playwright test "$SPEC_FILTER" \
             --project="${MAGENTO_MODULE}" \
             --reporter=list \
             --trace=off \

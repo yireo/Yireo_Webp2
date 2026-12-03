@@ -21,6 +21,7 @@
     "skip_magento_versions": [],
     "skip_css_utils": false,
     "modules": [
+        "Hyva_Theme",
         "Magento_AdminNotification",
         "Magento_Authorization",
         "Magento_Backend",
@@ -108,7 +109,7 @@
     ],
     "tests": {
         "unit": 83,
-        "integration": 50,
+        "integration": 52,
         "functional": 87
     }
 }
