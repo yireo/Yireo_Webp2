@@ -2,7 +2,6 @@
     "module_name": "Yireo_Webp2",
     "composer_name": "yireo/magento2-webp2",
     "sequence": [
-        "Hyva_Theme",
         "Magento_Backend",
         "Magento_Checkout",
         "Magento_Config",
@@ -22,7 +21,6 @@
     "skip_magento_versions": [],
     "skip_css_utils": false,
     "modules": [
-        "Hyva_Theme",
         "Magento_AdminNotification",
         "Magento_Authorization",
         "Magento_Backend",
