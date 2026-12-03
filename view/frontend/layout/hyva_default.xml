@@ -6,6 +6,7 @@
             <block name="yireo_webp2.add-webp-class-to-body" template="Yireo_Webp2::hyva/add-webp-class-to-body.phtml"/>
             <block name="yireo_webp2.minicart-webp-images" template="Yireo_Webp2::hyva/minicart-webp-images.phtml"/>
             <block name="yireo_webp2.product-list-image-webp" template="Yireo_Webp2::hyva/product-list-image-webp.phtml"/>
+            <block name="yireo_webp2.gallery-additions" template="Yireo_Webp2::hyva/gallery-additions.phtml"/>
         </referenceContainer>
     </body>
 </page>
