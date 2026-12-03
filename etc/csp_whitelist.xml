@@ -5,7 +5,7 @@
         <policy id="script-src">
             <values>
                 <value id="yireo-webp2-add-webp-class-to-body" type="hash" algorithm="sha256">ufDvN+kVlYaG4Fy5bLgxf/2upBJKNzMzq67/Ux0aIjs=</value>
-                <value id="yireo-webp2-gallery-additions" type="hash" algorithm="sha256">Qsc68S59NCTgBVM6fmlBeLL/Mw/23wP1ElEaC0SHPhA=</value>
+                <value id="yireo-webp2-gallery-additions" type="hash" algorithm="sha256">Gy/NF904pGmOLboiJlztI7N8SUL8ZhKJzAiFpM+rp3I=</value>
                 <value id="yireo-webp2-minicart-webp-images" type="hash" algorithm="sha256">9LM7D5vy/3ykd6yfgk4KtG80x52lvFl5jAe2HQ9ZT7c=</value>
                 <value id="yireo-webp2-product-list-image-webp" type="hash" algorithm="sha256">nV2cfKDbq+Bm9c4yg0Ojo7e9VQhYvbhHaPQQKijlvv0=</value>
             </values>
