@@ -110,6 +110,6 @@
     "tests": {
         "unit": 83,
         "integration": 52,
-        "functional": 87
+        "functional": 95
     }
 }
