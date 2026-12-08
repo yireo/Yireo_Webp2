@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.2] - 08 December 2026
+### Fixed
+- Hyvä product listings on every page, including search results, now show the WebP image when a swatch is selected. Previously this worked only on category and product pages.
+
 ## [0.15.1] - 03 December 2026
 ### Fixed
 - Shops using Luma or another non-Hyvä theme can install WebP2 without installing the Hyvä Theme module.
