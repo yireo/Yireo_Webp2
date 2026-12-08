@@ -43,7 +43,9 @@ jobs:
     timeout-minutes: ${{ fromJSON(vars.INTEGRATION_JOB_TIMEOUT || '45') }}
     container:
       image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
-      credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
       options: --user root
     env:
       MAGENTO_VERSION: ${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
@@ -51,7 +53,9 @@ jobs:
     services:
       mysql:
         image: yireo/mariadb:10
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_USER: magento2
@@ -60,7 +64,9 @@ jobs:
         options: --tmpfs /tmp:rw --tmpfs /var/lib/mysql:rw --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
       opensearch:
         image: yireo/opensearch:latest
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           'discovery.type': single-node
           OPENSEARCH_JAVA_OPTS: "-Xms256m -Xmx256m"
@@ -68,6 +74,9 @@ jobs:
         options: --health-cmd="curl localhost:9200/_cluster/health?wait_for_status=yellow&timeout=60s" --health-interval=10s --health-timeout=5s --health-retries=10
       redis:
         image: redis:7
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout sources

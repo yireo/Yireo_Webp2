@@ -40,7 +40,7 @@ jobs:
 
   playwright:
     needs: has-playwright
-    if: needs.has-playwright.outputs.runs != '[]'
+    if: vars.SKIP_PLAYWRIGHT != '1' && vars.SKIP_PLAYWRIGHT != 'true' && needs.has-playwright.outputs.runs != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +50,9 @@ jobs:
     timeout-minutes: ${{ fromJSON(vars.PLAYWRIGHT_JOB_TIMEOUT || '45') }}
     container:
       image: yireo/playwright:1.63.0
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
       options: --user root
       volumes:
         - /var/run/docker.sock:/var/run/docker.sock
@@ -87,12 +90,16 @@ jobs:
     services:
       php:
         image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env: *magento-env
 
       mysql:
         image: yireo/mariadb:10
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           MYSQL_DATABASE: magento2
           MYSQL_USER: magento2
@@ -102,12 +109,16 @@ jobs:
 
       redis:
         image: redis:7
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
 
       opensearch:
         image: yireo/opensearch:latest
-        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           OPENSEARCH_JAVA_OPTS: "-Xms128m -Xmx128m"
           OPENSEARCH_INITIAL_ADMIN_PASSWORD: "admin"
@@ -133,7 +144,7 @@ jobs:
           [[ "$MAGENTO_MODULE" =~ ^[A-Za-z0-9]+_[A-Za-z0-9]+$ ]] || { echo "::error::Invalid module name"; exit 1; }
           echo "COMPOSER_NAME=$COMPOSER_NAME" >> "$GITHUB_ENV"
           echo "MAGENTO_MODULE=$MAGENTO_MODULE" >> "$GITHUB_ENV"
-          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit") | to_entries | map(select(env.PLAYWRIGHT_THEME == "hyva" or (.key | test("^(hyva-themes/|loki-checkout/magento2-hyva$)") | not))) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
+          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit", ."phpstan/phpstan", ."bitexpert/phpstan-magento") | to_entries | map(select(env.PLAYWRIGHT_THEME == "hyva" or (.key | test("^(hyva-themes/|loki-checkout/magento2-hyva$)") | not))) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
           echo "COMPOSER_DEV_REQUIREMENTS=$COMPOSER_DEV_REQUIREMENTS" >> "$GITHUB_ENV"
           PHP_CONTAINER="${{ job.services.php.id }}"
           if [ -z "$PHP_CONTAINER" ] && [ -n "$ACT" ]; then
@@ -194,22 +205,6 @@ jobs:
           docker exec -u root "$PHP_CONTAINER" mkdir -p "$COMPOSER_CACHE_DIR"
           docker cp /tmp/composer-cache/. "$PHP_CONTAINER:$COMPOSER_CACHE_DIR"
 
-      - name: Install Hyva dependencies
-        if: matrix.theme == 'hyva'
-        run: |
-          docker exec -u root -w /tmp/magento -e COMPOSER_NAME "$PHP_CONTAINER" bash -ec '
-            extra=()
-            if [[ $COMPOSER_NAME == loki-checkout/* ]]; then
-              extra+=(loki-checkout/magento2-hyva)
-            fi
-            composer config repositories.local-source path /tmp/magento/package-source
-            composer require -n --prefer-dist -- "${COMPOSER_NAME}:@dev" "${extra[@]}" \
-              hyva-themes/magento2-default-theme-csp hyva-themes/magento2-theme-module \
-              hyva-themes/magento2-base-layout-reset hyva-themes/magento2-email-module \
-              hyva-themes/magento2-graphql-tokens hyva-themes/magento2-graphql-view-model \
-              hyva-themes/magento2-compat-module-fallback
-          '
-
       - name: Add module source
         run: |
           docker exec \
@@ -231,6 +226,21 @@ jobs:
               loki/magento2-functional-tests:dev-main \
               yireo/magento2-enable-module-sequence:@dev
             test -z "${COMPOSER_DEV_REQUIREMENTS}" || composer require -n --dev --prefer-dist --with-all-dependencies -- ${COMPOSER_DEV_REQUIREMENTS}
+          '
+
+      - name: Install Hyva dependencies
+        if: matrix.theme == 'hyva'
+        run: |
+          docker exec -u root -w /tmp/magento -e COMPOSER_NAME "$PHP_CONTAINER" bash -ec '
+            extra=()
+            if [[ $COMPOSER_NAME == loki-checkout/* && $COMPOSER_NAME != loki-checkout/magento2-hyva ]]; then
+              extra+=(loki-checkout/magento2-hyva)
+            fi
+            composer require -n --prefer-dist --with-all-dependencies -- "${extra[@]}" \
+              hyva-themes/magento2-default-theme-csp hyva-themes/magento2-theme-module \
+              hyva-themes/magento2-base-layout-reset hyva-themes/magento2-email-module \
+              hyva-themes/magento2-graphql-tokens hyva-themes/magento2-graphql-view-model \
+              hyva-themes/magento2-compat-module-fallback
           '
 
       - name: Copy Composer cache out of PHP container
@@ -268,6 +278,9 @@ jobs:
             fi
             bin/magento module:sequence -n Loki_FunctionalTests ${EXTRA_MODULES} "${MAGENTO_MODULE}"
             bin/magento setup:upgrade
+            if [[ -f package-source/Test/Playwright/prepare-ci.sh ]]; then
+              bash package-source/Test/Playwright/prepare-ci.sh
+            fi
             bin/magento config:set dev/static/sign 0
             bin/magento setup:static-content:deploy -f --area frontend --area adminhtml en_US
             case "${COMPOSER_NAME}" in
@@ -276,6 +289,7 @@ jobs:
             bin/magento loki:functional-tests:modules:dump
             bin/magento config:set loki/functional_tests/token loki
             bin/magento cache:flush config
+            chown -R www-data:www-data var generated
           '
 
       - name: Copy Magento into job container
@@ -332,8 +346,8 @@ jobs:
           TEST_TIMEOUT: ${{ vars.TEST_TIMEOUT || '60000' }}
           PLAYWRIGHT_RETRIES: ${{ vars.PLAYWRIGHT_RETRIES || '1' }}
           PLAYWRIGHT_MAX_FAILURES: ${{ vars.PLAYWRIGHT_MAX_FAILURES || '5' }}
+          SKIP_PLAYWRIGHT_LIVE_TEST: ${{ vars.SKIP_PLAYWRIGHT_LIVE_TEST || '' }}
           SPEC_FILTER: ${{ matrix.filter }}
-          NODE_TLS_REJECT_UNAUTHORIZED: "0"
         run: |
           echo "Creating /tmp/magento/.env.playwright..."
           printf "TEST_URL=%s\nTEST_TOKEN=loki\nMODULE_NAME=%s\n" "${MAGENTO_BASE_URL}" "${MAGENTO_MODULE}" > /tmp/magento/.env.playwright

@@ -20,7 +20,9 @@ jobs:
     timeout-minutes: ${{ fromJSON(vars.STATIC_JOB_TIMEOUT || '30') }}
     container:
       image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
-      credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
       options: --user root
     steps:
       - name: Checkout sources
@@ -46,7 +48,9 @@ jobs:
     timeout-minutes: ${{ fromJSON(vars.STATIC_JOB_TIMEOUT || '30') }}
     container:
       image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
-      credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":"{0}","password":"{1}"}}', secrets.DOCKERHUB_USERNAME, secrets.DOCKERHUB_TOKEN)) || null }}
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
       options: --user root
     env:
       MAGENTO_VERSION: ${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
@@ -93,12 +97,7 @@ jobs:
           cp -R "$GITHUB_WORKSPACE" /tmp/magento/package-source
           cd /tmp/magento
           composer config repositories.local-source path package-source/
-          composer config --no-plugins allow-plugins.phpstan/extension-installer true
-          composer config --no-plugins allow-plugins.magento/* true
-          composer config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-          composer config --no-plugins allow-plugins.laminas/laminas-dependency-plugin true
-          composer config --no-plugins allow-plugins.cweagans/composer-patches true
-          composer config --no-plugins allow-plugins
+          composer config --no-plugins allow-plugins true
           composer remove --dev magento/magento-coding-standard
           test -z "$COMPOSER_DEV_REQUIREMENTS" || composer require -n --dev $COMPOSER_DEV_REQUIREMENTS
           composer require -n --dev --prefer-dist -- phpstan/phpstan:^2.0 bitexpert/phpstan-magento:^0.42 phpstan/extension-installer
