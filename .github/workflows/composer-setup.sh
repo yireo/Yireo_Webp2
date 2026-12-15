@@ -41,6 +41,7 @@ if [ -n "${GITLAB_TOKEN:-}" ]; then
   composer config gitlab-domains gitlab.loki-extensions.com
   composer_auth '.["gitlab-token"]["gitlab.loki-extensions.com"] = env.GITLAB_TOKEN'
   composer config repositories.loki-extensions composer https://gitlab.loki-extensions.com/api/v4/group/loki-extensions/-/packages/composer/packages.json
+  composer config repositories.loki-extensions-dev composer https://gitlab.loki-extensions.com/api/v4/group/loki-extensions-dev/-/packages/composer/packages.json
   composer config repositories.loki-third-party composer https://gitlab.loki-extensions.com/api/v4/group/loki-third-party/-/packages/composer/packages.json
   composer config repositories.loki-checkout composer https://gitlab.loki-extensions.com/api/v4/group/loki-checkout/-/packages/composer/packages.json
   composer config repositories.loki-checkout-dev composer https://gitlab.loki-extensions.com/api/v4/group/loki-checkout-dev/-/packages/composer/packages.json
@@ -66,6 +67,6 @@ if [ -f "$PACKAGE_SOURCE/.github/workflows/composer-additional.sh" ]; then
   source "$PACKAGE_SOURCE/.github/workflows/composer-additional.sh"
 fi
 
-if [ -n "${MAGENTO_VERSION:-}" ] && [ -f "$PACKAGE_SOURCE/.github/workflows/composer-${MAGENTO_VERSION}.sh" ]; then
+if [[ "${MAGENTO_VERSION:-}" =~ ^[0-9A-Za-z.-]+$ ]] && [ -f "$PACKAGE_SOURCE/.github/workflows/composer-${MAGENTO_VERSION}.sh" ]; then
   source "$PACKAGE_SOURCE/.github/workflows/composer-${MAGENTO_VERSION}.sh"
 fi

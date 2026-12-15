@@ -1,55 +1,27 @@
 name: Magento 2 Integration Tests
 on:
-  push:
-    branches: [main, master]
-    tags: ['*']
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
-  detect:
-    name: Detect integration tests
-    runs-on: ubuntu-latest
-    outputs:
-      has_tests: ${{ steps.check.outputs.has_tests }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: Test/Integration
-
-      - name: Check for integration tests
-        id: check
-        shell: bash
-        run: |
-          if [ -d "$GITHUB_WORKSPACE/Test/Integration" ]; then
-            echo "has_tests=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No integration tests found in Test/Integration, skipping"
-            echo "has_tests=false" >> "$GITHUB_OUTPUT"
-          fi
-
   integration-tests:
     name: Magento 2 Integration Tests
-    needs: detect
-    if: needs.detect.outputs.has_tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.INTEGRATION_JOB_TIMEOUT || '45') }}
     container:
-      image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
+      image: yireo/magento2installed:${{ vars.MAGENTO_VERSION || '2.4.9' }}
       credentials:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
         password: ${{ secrets.DOCKERHUB_TOKEN }}
       options: --user root
     env:
-      MAGENTO_VERSION: ${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
+      MAGENTO_VERSION: ${{ vars.MAGENTO_VERSION || '2.4.9' }}
       COMPOSER_CACHE_DIR: /tmp/composer-cache
+      MYSQL_USER: magento2
+      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+      MYSQL_DATABASE: magento2
     services:
       mysql:
         image: yireo/mariadb:10
@@ -57,9 +29,9 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
-          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
           MYSQL_USER: magento2
-          MYSQL_PASSWORD: magento2
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           MYSQL_DATABASE: magento2
         options: --tmpfs /tmp:rw --tmpfs /var/lib/mysql:rw --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
       opensearch:
@@ -70,15 +42,24 @@ jobs:
         env:
           'discovery.type': single-node
           OPENSEARCH_JAVA_OPTS: "-Xms256m -Xmx256m"
-          OPENSEARCH_INITIAL_ADMIN_PASSWORD: "admin"
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${{ secrets.OPENSEARCH_INITIAL_ADMIN_PASSWORD }}
         options: --health-cmd="curl localhost:9200/_cluster/health?wait_for_status=yellow&timeout=60s" --health-interval=10s --health-timeout=5s --health-retries=10
       redis:
-        image: redis:7
+        image: redis:7.4.12
         credentials:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
         options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
+      - name: Check required secrets
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${{ secrets.OPENSEARCH_INITIAL_ADMIN_PASSWORD }}
+        run: |
+          for VAR in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD OPENSEARCH_INITIAL_ADMIN_PASSWORD; do
+            test -n "$(printenv "$VAR")" || { echo "::error::Missing secret $VAR"; exit 1; }
+          done
+
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -135,6 +116,7 @@ jobs:
           cd /tmp/magento
           composer config repositories.local-source path package-source/
           composer require -n --prefer-dist -- "${COMPOSER_NAME}:@dev" yireo/magento2-integration-test-helper
+          test -f vendor/bin/phpunit || composer require -n --dev --prefer-dist phpunit/phpunit:^10.5
 
       - name: Run Magento 2 Integration Tests
         shell: bash

@@ -93,13 +93,13 @@ jobs:
 
       - name: Add module source
         run: |
-          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | to_entries | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
+          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | to_entries | map(if (.key | test("^(php|(ext|lib)-[a-z0-9_.-]+|[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*)$")) and (.value | type == "string" and (test("[[:cntrl:]]") | not)) then . else error("Invalid require-dev entry \(.key)") end) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
           cp -R "$GITHUB_WORKSPACE" /tmp/magento/package-source
           cd /tmp/magento
           composer config repositories.local-source path package-source/
-          composer config --no-plugins allow-plugins true
+          composer config --no-plugins --unset allow-plugins && for PLUGIN in 'magento/*' cweagans/composer-patches php-http/discovery dealerdirect/phpcodesniffer-composer-installer phpstan/extension-installer; do composer config --no-plugins "allow-plugins.$PLUGIN" true; done
           composer remove --dev magento/magento-coding-standard
-          test -z "$COMPOSER_DEV_REQUIREMENTS" || composer require -n --dev $COMPOSER_DEV_REQUIREMENTS
+          test -z "$COMPOSER_DEV_REQUIREMENTS" || composer require -n --dev -- $COMPOSER_DEV_REQUIREMENTS
           composer require -n --dev --prefer-dist -- phpstan/phpstan:^2.0 bitexpert/phpstan-magento:^0.42 phpstan/extension-installer
           composer require -n --prefer-dist -- "${COMPOSER_NAME}:@dev"
 

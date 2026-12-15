@@ -1,0 +1,14 @@
+/Test export-ignore
+/stories export-ignore
+/hersir-additional.sh export-ignore
+/.github export-ignore
+/.gitlab-ci export-ignore
+/.gitlab-ci.yml export-ignore
+/.gitlab-ci-local-env export-ignore
+/.playwright export-ignore
+/.ai export-ignore
+/MEMORY.md export-ignore
+/TODO.md export-ignore
+/.yireo-extension-builder.json export-ignore
+/.yireo-extension-checker.json export-ignore
+/.gitattributes export-ignore

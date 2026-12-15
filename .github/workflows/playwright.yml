@@ -1,4 +1,4 @@
-name: Playwright test
+name: Magento 2 Integration and Playwright Tests
 on:
   push:
     branches: [main, master]
@@ -15,20 +15,28 @@ permissions:
 
 jobs:
   has-playwright:
+    name: Detect integration and Playwright tests
     runs-on: ubuntu-latest
     outputs:
       runs: ${{ steps.check.outputs.runs }}
+      integration: ${{ steps.check.outputs.integration }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             Test/Playwright
+            Test/Integration
             .github/workflows
 
-      - name: Check for Playwright tests
+      - name: Check for integration and Playwright tests
         id: check
         shell: bash
         run: |
+          if [ -d Test/Integration ]; then
+            echo 'integration=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'integration=false' >> "$GITHUB_OUTPUT"
+          fi
           runs='[]'
           for theme in luma hyva; do
             filter=$(bash .github/workflows/playwright-filter.sh "$theme")
@@ -37,6 +45,12 @@ jobs:
             fi
           done
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
+
+  integration-tests:
+    needs: has-playwright
+    if: needs.has-playwright.outputs.integration == 'true'
+    uses: ./.github/workflows/integration-tests.yml
+    secrets: inherit
 
   playwright:
     needs: has-playwright
@@ -64,7 +78,7 @@ jobs:
       MAGENTO_ADMIN_LASTNAME: "User"
       MAGENTO_ADMIN_EMAIL: "admin@example.com"
       MAGENTO_ADMIN_USER: "admin"
-      MAGENTO_ADMIN_PASSWORD: "Admin123!@#"
+      MAGENTO_ADMIN_PASSWORD: ${{ secrets.MAGENTO_ADMIN_PASSWORD }}
       MAGENTO_LANGUAGE: "en_US"
       MAGENTO_CURRENCY: "USD"
       MAGENTO_TIMEZONE: "UTC"
@@ -74,14 +88,14 @@ jobs:
       COMPOSER_MEMORY_LIMIT: "-1"
       MYSQL_HOST: "mysql"
       MYSQL_USER: "magento2"
-      MYSQL_PASSWORD: "magento2"
+      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
       MYSQL_DATABASE: "magento2"
-      MYSQL_ROOT_PASSWORD: "root"
+      MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
       MYSQL_PORT: "3306"
       OPENSEARCH_HOST: "opensearch"
       OPENSEARCH_PORT: "9200"
       OPENSEARCH_JAVA_OPTS: "-Xms128m -Xmx128m"
-      OPENSEARCH_INITIAL_ADMIN_PASSWORD: "admin"
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${{ secrets.OPENSEARCH_INITIAL_ADMIN_PASSWORD }}
       MAGENTO_VERSION: ${{ vars.MAGENTO_VERSION || '2.4.8-p5' }}
       DISABLE_INVENTORY: ${{ vars.DISABLE_INVENTORY || false }}
       DISABLE_GRAPHQL: ${{ vars.DISABLE_GRAPHQL || false }}
@@ -103,12 +117,12 @@ jobs:
         env:
           MYSQL_DATABASE: magento2
           MYSQL_USER: magento2
-          MYSQL_PASSWORD: magento2
-          MYSQL_ROOT_PASSWORD: root
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
 
       redis:
-        image: redis:7
+        image: redis:7.4.12
         credentials:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -121,10 +135,26 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           OPENSEARCH_JAVA_OPTS: "-Xms128m -Xmx128m"
-          OPENSEARCH_INITIAL_ADMIN_PASSWORD: "admin"
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${{ secrets.OPENSEARCH_INITIAL_ADMIN_PASSWORD }}
         options: --health-cmd="curl localhost:9200/_cluster/health?wait_for_status=yellow&timeout=60s" --health-interval=10s --health-timeout=5s --health-retries=10
 
     steps:
+      # The Docker socket mounted above grants root on the runner host, so only allow disposable runners
+      - name: Require a GitHub-hosted runner
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != "github-hosted" ] && [ -z "$ACT" ]; then
+            echo "::error::This job mounts the Docker socket and must not run on a self-hosted runner"
+            exit 1
+          fi
+
+      - name: Check required secrets
+        run: |
+          for VAR in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD OPENSEARCH_INITIAL_ADMIN_PASSWORD MAGENTO_ADMIN_PASSWORD; do
+            test -n "$(printenv "$VAR")" || { echo "::error::Missing secret $VAR"; exit 1; }
+          done
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,7 +174,7 @@ jobs:
           [[ "$MAGENTO_MODULE" =~ ^[A-Za-z0-9]+_[A-Za-z0-9]+$ ]] || { echo "::error::Invalid module name"; exit 1; }
           echo "COMPOSER_NAME=$COMPOSER_NAME" >> "$GITHUB_ENV"
           echo "MAGENTO_MODULE=$MAGENTO_MODULE" >> "$GITHUB_ENV"
-          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit", ."phpstan/phpstan", ."bitexpert/phpstan-magento") | to_entries | map(select(env.PLAYWRIGHT_THEME == "hyva" or (.key | test("^(hyva-themes/|loki-checkout/magento2-hyva$)") | not))) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
+          COMPOSER_DEV_REQUIREMENTS=$(jq -r '.["require-dev"] // {} | del(."phpunit/phpunit", ."phpstan/phpstan", ."bitexpert/phpstan-magento", ."loki/magento2-functional-tests", ."loki-checkout/magento2-functional-tests") | to_entries | map(if (.key | test("^(php|(ext|lib)-[a-z0-9_.-]+|[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*)$")) and (.value | type == "string" and (test("[[:cntrl:]]") | not)) then . else error("Invalid require-dev entry \(.key)") end) | map(select(env.PLAYWRIGHT_THEME == "hyva" or (.key | test("^(hyva-themes/|loki-checkout/magento2-hyva$)") | not))) | map("\(.key):\(.value|gsub("[[:space:]]+"; ""))") | join(" ")' composer.json)
           echo "COMPOSER_DEV_REQUIREMENTS=$COMPOSER_DEV_REQUIREMENTS" >> "$GITHUB_ENV"
           PHP_CONTAINER="${{ job.services.php.id }}"
           if [ -z "$PHP_CONTAINER" ] && [ -n "$ACT" ]; then
@@ -225,7 +255,7 @@ jobs:
               "${COMPOSER_NAME}:@dev" ${EXTRA_PACKAGES} \
               loki/magento2-functional-tests:dev-main \
               yireo/magento2-enable-module-sequence:@dev
-            test -z "${COMPOSER_DEV_REQUIREMENTS}" || composer require -n --dev --prefer-dist --with-all-dependencies -- ${COMPOSER_DEV_REQUIREMENTS}
+            test -z "${COMPOSER_DEV_REQUIREMENTS}" || composer require -n --dev --prefer-dist -- ${COMPOSER_DEV_REQUIREMENTS}
           '
 
       - name: Install Hyva dependencies
@@ -236,7 +266,7 @@ jobs:
             if [[ $COMPOSER_NAME == loki-checkout/* && $COMPOSER_NAME != loki-checkout/magento2-hyva ]]; then
               extra+=(loki-checkout/magento2-hyva)
             fi
-            composer require -n --prefer-dist --with-all-dependencies -- "${extra[@]}" \
+            composer require -n --prefer-dist -- "${extra[@]}" \
               hyva-themes/magento2-default-theme-csp hyva-themes/magento2-theme-module \
               hyva-themes/magento2-base-layout-reset hyva-themes/magento2-email-module \
               hyva-themes/magento2-graphql-tokens hyva-themes/magento2-graphql-view-model \
@@ -251,6 +281,11 @@ jobs:
         env:
           PLAYWRIGHT_THEME: ${{ matrix.theme }}
         run: |
+          TEST_TOKEN=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d " \n")
+          test "${#TEST_TOKEN}" -eq 32
+          echo "::add-mask::$TEST_TOKEN"
+          echo "TEST_TOKEN=$TEST_TOKEN" >> "$GITHUB_ENV"
+          export TEST_TOKEN
           ENV_ARGS=""
           for VAR in $(env | grep -oE '^(MAGENTO|MYSQL|OPENSEARCH|DISABLE)_[A-Z_]+'); do
             ENV_ARGS="$ENV_ARGS -e $VAR"
@@ -259,6 +294,7 @@ jobs:
             -u root \
             -e COMPOSER_NAME \
             -e PLAYWRIGHT_THEME \
+            -e TEST_TOKEN \
             $ENV_ARGS \
             "$PHP_CONTAINER" bash -lc '
             set -e
@@ -287,7 +323,7 @@ jobs:
               loki-checkout/*) bin/magento loki-checkout:sample-data:install ;;
             esac
             bin/magento loki:functional-tests:modules:dump
-            bin/magento config:set loki/functional_tests/token loki
+            bin/magento config:set loki/functional_tests/token "$TEST_TOKEN" >/dev/null
             bin/magento cache:flush config
             chown -R www-data:www-data var generated
           '
@@ -296,14 +332,14 @@ jobs:
         run: |
           mkdir -p /tmp/magento
           docker cp "$PHP_CONTAINER:/tmp/magento/." /tmp/magento/
+          docker cp "$PHP_CONTAINER:/tmp/magento-tls.crt" /tmp/magento-tls.crt
 
       - name: Compute npm cache key
         id: npm-cache-key
         working-directory: /tmp/magento/vendor/loki/magento2-functional-tests/Test/Playwright/
         run: |
-          LOCK_FILE=package-lock.json
-          test -f "$LOCK_FILE" || LOCK_FILE=package.json
-          echo "hash=$(sha256sum "$LOCK_FILE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          checksum=$(sha256sum package-lock.json)
+          echo "hash=${checksum%% *}" >> "$GITHUB_OUTPUT"
 
       - name: Restore npm cache
         if: ${{ !env.ACT }}
@@ -315,10 +351,11 @@ jobs:
             npm-
 
       - name: Wait for Magento front-end
+        shell: bash
         run: |
           echo "Waiting for Magento front-end at ${MAGENTO_BASE_URL}..."
           for i in {1..60}; do
-            if curl -kfsS "${MAGENTO_BASE_URL}" >/dev/null; then
+            if curl -fsS --cacert /tmp/magento-tls.crt "${MAGENTO_BASE_URL}" >/dev/null; then
               echo "OK"; exit 0
             fi
             echo -n "."
@@ -330,11 +367,7 @@ jobs:
         working-directory: /tmp/magento/vendor/loki/magento2-functional-tests/Test/Playwright/
         run: |
           echo "Installing npm dependencies..."
-          if [ -f package-lock.json ]; then
-            npm ci --prefer-offline --ignore-scripts
-          else
-            npm install --prefer-offline --no-audit --no-fund --ignore-scripts
-          fi
+          npm ci --prefer-offline --ignore-scripts
           npx playwright install --only-shell chromium
 
       - name: Run Playwright tests
@@ -342,6 +375,7 @@ jobs:
         env:
           CI: "true"
           MAGENTO_ROOT: /tmp/magento
+          NODE_EXTRA_CA_CERTS: /tmp/magento-tls.crt
           INTEGRATION_DETAILS: ${{ secrets.INTEGRATION_DETAILS || '' }}
           TEST_TIMEOUT: ${{ vars.TEST_TIMEOUT || '60000' }}
           PLAYWRIGHT_RETRIES: ${{ vars.PLAYWRIGHT_RETRIES || '1' }}
@@ -350,7 +384,7 @@ jobs:
           SPEC_FILTER: ${{ matrix.filter }}
         run: |
           echo "Creating /tmp/magento/.env.playwright..."
-          printf "TEST_URL=%s\nTEST_TOKEN=loki\nMODULE_NAME=%s\n" "${MAGENTO_BASE_URL}" "${MAGENTO_MODULE}" > /tmp/magento/.env.playwright
+          printf "TEST_URL=%s\nTEST_TOKEN=%s\nMODULE_NAME=%s\n" "${MAGENTO_BASE_URL}" "${TEST_TOKEN}" "${MAGENTO_MODULE}" > /tmp/magento/.env.playwright
 
           echo "Running Playwright tests for project ${MAGENTO_MODULE}"
           npx playwright test "$SPEC_FILTER" \

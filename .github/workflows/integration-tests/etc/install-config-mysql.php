@@ -14,7 +14,7 @@ $disableModules = (new DisableModules(__DIR__.'/../../../../'))
 
 return (new InstallConfig())
     ->setDisableModules($disableModules)
-    ->addDb('mysql', 'magento2', 'magento2', 'magento2')
+    ->addDb('mysql', (string)getenv('MYSQL_USER'), (string)getenv('MYSQL_PASSWORD'), (string)getenv('MYSQL_DATABASE'))
     ->addRedis('redis')
     ->addElasticSearch('opensearch', 'opensearch', 9200)
     ->get();

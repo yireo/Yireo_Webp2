@@ -7,3 +7,8 @@ node_modules/
 .gitlab-ci-local/
 .yireo-extension-builder.json
 MEMORY.md
+auth.json
+.env
+.env.*
+!.env.example
+!.env.*.example
