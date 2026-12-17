@@ -185,6 +185,37 @@ test.describe('WebP gallery (Hyva)', function () {
         expect(pageErrors).toEqual([]);
     });
 
+    test('does not register gallery handlers again when the script is reinserted', async function ({page, pageErrors}) {
+        const registrations = await page.evaluate(() => {
+            const script = Array.from(document.scripts).find(script => script.textContent?.includes('yireoWebp2ReplaceImage'));
+            if (!script) {
+                throw new Error('WebP gallery script not found');
+            }
+
+            const addEventListener = document.addEventListener;
+            const registrations: string[] = [];
+            document.addEventListener = new Proxy(addEventListener, {
+                apply(target, receiver, args) {
+                    registrations.push(args[0]);
+                    return Reflect.apply(target, receiver, args);
+                },
+            });
+
+            try {
+                const duplicate = document.createElement('script');
+                duplicate.textContent = script.textContent;
+                document.head.appendChild(duplicate);
+                duplicate.remove();
+            } finally {
+                document.addEventListener = addEventListener;
+            }
+            return registrations;
+        });
+
+        expect(pageErrors).toEqual([]);
+        expect(registrations).toEqual([]);
+    });
+
     test('loads the gallery additions on all Hyva pages', async function ({page}) {
         expect(await page.evaluate('typeof yireoWebp2ReplaceImage')).toBe('function');
 

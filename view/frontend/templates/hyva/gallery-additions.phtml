@@ -3,6 +3,11 @@
 /** @version 0.15.2 */
 
 $script = <<<SCRIPT
+(() => {
+    if (typeof window.yireoWebp2ReplaceImage === 'function') {
+        return;
+    }
+
     const yireoWebp2ReplaceImage = function (image) {
         if (image.full && image.full_webp) {
             image.full = image.full_webp;
@@ -108,6 +113,9 @@ $script = <<<SCRIPT
             }
         });
     });
+
+    window.yireoWebp2ReplaceImage = yireoWebp2ReplaceImage;
+})();
 SCRIPT;
 ?>
 <script><?= /* @noEscape */ $script ?></script>
